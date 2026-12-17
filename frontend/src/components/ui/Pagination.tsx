@@ -23,7 +23,7 @@ export const Pagination: React.FC<PaginationProps> = ({
   const pageSize = typeof rawPageSize === 'number' && !isNaN(rawPageSize) ? rawPageSize : undefined;
 
   return (
-    <div className="flex items-center justify-between px-4 py-3 bg-white border-t border-slate-200 text-xs text-slate-500 font-sans">
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-0 px-3 sm:px-4 py-3 bg-white border-t border-slate-200 text-xs text-slate-500 font-sans">
       <div>
         <span>
           Page <strong className="font-semibold text-slate-800">{currentPage + 1}</strong> of{' '}

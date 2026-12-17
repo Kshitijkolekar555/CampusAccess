@@ -2,7 +2,7 @@
 import React from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { LogOut, Menu, Search, Shield } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 interface TopbarProps {
   onToggleMenu?: () => void;
@@ -10,6 +10,7 @@ interface TopbarProps {
 
 export const Topbar: React.FC<TopbarProps> = ({ onToggleMenu }) => {
   const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
 
   const userInitial = user?.fullName?.trim()?.charAt(0)?.toUpperCase() || user?.username?.charAt(0)?.toUpperCase() || 'U';
   const roleDisplay = user?.role ? user.role.replace(/_/g, ' ') : '';
@@ -66,7 +67,10 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMenu }) => {
 
           <button
             type="button"
-            onClick={logout}
+            onClick={() => {
+              logout();
+              navigate('/enter', { replace: true });
+            }}
             title="Sign out"
             aria-label="Sign out"
             className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"

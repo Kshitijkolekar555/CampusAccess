@@ -27,7 +27,9 @@ public class ExportServiceImpl implements ExportService {
         response.setHeader("Content-Disposition", "attachment; filename=" + filename + ".csv");
 
         try (PrintWriter writer = response.getWriter()) {
-            writer.println(String.join(",", data.getHeaders()));
+            writer.println(data.getHeaders().stream()
+                    .map(this::escapeCsv)
+                    .collect(Collectors.joining(",")));
             for (List<String> row : data.getRows()) {
                 writer.println(row.stream()
                         .map(this::escapeCsv)
@@ -377,10 +379,34 @@ public class ExportServiceImpl implements ExportService {
 
     private String escapeCsv(String value) {
         if (value == null) return "";
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
+        String sanitized = neutralizeCsvFormula(value);
+        if (sanitized.contains(",") || sanitized.contains("\"") || sanitized.contains("\n") || sanitized.contains("\r")) {
+            return "\"" + sanitized.replace("\"", "\"\"") + "\"";
+        }
+        return sanitized;
+    }
+
+    /**
+     * Prevents spreadsheet formula injection by prefixing cells that start with
+     * trigger characters (including after leading whitespace) with a single quote.
+     */
+    private String neutralizeCsvFormula(String value) {
+        if (value.isEmpty()) {
+            return value;
+        }
+        char first = value.charAt(0);
+        if (isFormulaTrigger(first)) {
+            return "'" + value;
+        }
+        String stripped = value.stripLeading();
+        if (!stripped.isEmpty() && isFormulaTrigger(stripped.charAt(0))) {
+            return "'" + value;
         }
         return value;
+    }
+
+    private boolean isFormulaTrigger(char c) {
+        return c == '=' || c == '+' || c == '-' || c == '@' || c == '\t' || c == '\r';
     }
 
     private String str(Object obj) {

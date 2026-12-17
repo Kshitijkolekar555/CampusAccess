@@ -229,7 +229,7 @@ export const Visitors: React.FC = () => {
     {
       header: 'Actions',
       render: (v) => (
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             variant="ghost"
             size="sm"

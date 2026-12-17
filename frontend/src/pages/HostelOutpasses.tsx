@@ -193,7 +193,7 @@ export const HostelOutpasses: React.FC = () => {
     {
       header: 'Actions',
       render: (o) => (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {canReview && o.status === 'PENDING' && (
             <Button variant="outline" size="sm" onClick={() => { setApproveOutpass(o); setRejectionReasonInput(''); setWardenRemarksInput(''); }}>
               Review Request

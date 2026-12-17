@@ -327,7 +327,7 @@ export const StudentPasses: React.FC = () => {
         const canRecordExit = user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'ADMIN' || user?.role === 'SECURITY_OFFICER';
 
         return (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {p.displayStatus === 'PENDING' && canReview && (
               <Button variant="outline" size="sm" onClick={() => { setApprovePass(p); setApprovalNotes(''); setRejectionReason(''); }}>
                 Review Pass

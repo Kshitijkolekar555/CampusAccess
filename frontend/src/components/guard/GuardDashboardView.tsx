@@ -2483,7 +2483,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
                       Mobile Number (10 digits) *
@@ -2559,7 +2559,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">
                       ID Proof Type
@@ -2950,7 +2950,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-semibold text-slate-700 block mb-1">
                       Department / Branch
@@ -2981,7 +2981,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-semibold text-slate-700 block mb-1">
                       Division

@@ -4,6 +4,7 @@ import com.pict.gatesecurity.common.ApiResponse;
 import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.outpass.*;
 import com.pict.gatesecurity.entity.enums.OutpassStatus;
+import com.pict.gatesecurity.exception.BadRequestException;
 import com.pict.gatesecurity.service.HostelOutpassService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,11 +21,25 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Set;
+
 @RestController
 @RequestMapping("/api/v1/hostel-outpasses")
 @RequiredArgsConstructor
 @Tag(name = "Hostel Outpass Management", description = "Hostel outpass requests, warden approval, and gate exit/entry logging")
 public class HostelOutpassController {
+
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "studentUser.id", "studentUser.username", "studentUser.fullName",
+            "studentName", "studentPrn", "studentMobile", "studentRoom",
+            "studentHostel", "studentClass", "studentDivision", "reason",
+            "studentNote", "destination", "departureTime", "expectedReturnTime",
+            "actualReturnTime", "parentContact", "emergencyContact", "status",
+            "warden.id", "warden.username", "warden.fullName", "wardenRemarks",
+            "rejectionReason", "wardenActedAt", "gateExitAt", "gateEntryAt",
+            "gate.id", "gate.name", "gate.location", "isLateReturn",
+            "createdAt", "createdBy.id", "createdBy.username", "createdBy.fullName"
+    );
 
     private final HostelOutpassService hostelOutpassService;
 
@@ -94,6 +109,10 @@ public class HostelOutpassController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir,
             @AuthenticationPrincipal UserDetails userDetails) {
+
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new BadRequestException("Invalid sortBy field: " + sortBy);
+        }
 
         Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);

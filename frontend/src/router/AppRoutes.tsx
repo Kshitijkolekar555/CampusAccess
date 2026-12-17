@@ -29,13 +29,13 @@ const ProtectedLayout: React.FC<{ allowedRoles?: UserRole[] }> = ({ allowedRoles
   const { isAuthenticated, user } = useAuthStore();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/enter" replace />;
   }
 
   // Supported roles include Student, Guards, Faculty, Staff, Admin, and Hostel Warden
   const supportedRoles: UserRole[] = ['STUDENT', 'SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'STAFF', 'FACULTY', 'ADMIN', 'HOSTEL_WARDEN'];
   if (user && !supportedRoles.includes(user.role)) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/enter" replace />;
   }
 
   if (allowedRoles && user && !allowedRoles.includes(user.role)) {

@@ -1783,6 +1783,10 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                 </Button>
               </div>
 
+              <div className="sm:hidden flex items-center justify-between px-3 py-1.5 text-[11px] text-slate-500 bg-slate-50 border border-b-0 border-slate-200 rounded-t">
+                <span>Swipe table to view all columns</span>
+                <span aria-hidden="true">← →</span>
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>

@@ -179,7 +179,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
           <button
             onClick={() => {
               logout();
-              navigate('/login');
+              navigate('/enter', { replace: true });
             }}
             title="Sign out of terminal"
             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"

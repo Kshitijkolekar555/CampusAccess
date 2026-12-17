@@ -278,18 +278,6 @@ export const StudentPortal: React.FC = () => {
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, position: 'relative', zIndex: 2 }}>
           <img src="/logo.png" alt="CampusAccess" style={{ height: 38, objectFit: 'contain', filter: 'brightness(0) invert(1)' }} />
-          <button
-            type="button" onClick={() => navigate('/enter')}
-            style={{
-              marginLeft: 'auto', background: 'rgba(255,255,255,0.12)',
-              border: '1px solid rgba(255,255,255,0.22)', borderRadius: 4,
-              padding: '5px 12px', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', gap: 6,
-              color: '#f1f5f9', fontSize: 12.5, fontWeight: 500,
-            }}
-          >
-            <ArrowLeft size={14} /> Back
-          </button>
         </div>
 
         <div style={{ position: 'relative', zIndex: 2, margin: '40px 0' }}>
@@ -340,6 +328,45 @@ export const StudentPortal: React.FC = () => {
           transition={{ duration: 0.3 }}
           style={{ width: '100%', maxWidth: 380 }}
         >
+          {/* Back Button to Portal Selection */}
+          <div style={{ marginBottom: 20 }}>
+            <button
+              type="button"
+              onClick={() => navigate('/enter')}
+              aria-label="Back to portal selection"
+              style={{
+                background: '#ffffff',
+                border: `1px solid ${C.line}`,
+                borderRadius: 8,
+                padding: '8px 14px',
+                fontSize: 13,
+                fontWeight: 500,
+                color: C.text,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                transition: 'all 0.18s ease',
+                boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
+                fontFamily: 'Inter,sans-serif',
+                minHeight: 42,
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = C.accent;
+                e.currentTarget.style.color = C.accent;
+                e.currentTarget.style.background = '#f8fafc';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = C.line;
+                e.currentTarget.style.color = C.text;
+                e.currentTarget.style.background = '#ffffff';
+              }}
+            >
+              <ArrowLeft size={16} />
+              <span>Back</span>
+            </button>
+          </div>
+
           {/* role badge */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 20 }}>
             <span style={{

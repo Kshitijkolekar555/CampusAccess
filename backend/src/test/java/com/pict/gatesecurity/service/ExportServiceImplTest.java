@@ -290,4 +290,31 @@ class ExportServiceImplTest {
         assertNotNull(result);
         assertEquals(1, result.getRows().size());
     }
+
+    @Test
+    void exportCsv_shouldNeutralizeFormulaInjectionAndPreserveNormalValues() throws Exception {
+        java.io.StringWriter stringWriter = new java.io.StringWriter();
+        when(response.getWriter()).thenReturn(new PrintWriter(stringWriter));
+
+        ExportData data = ExportData.builder()
+                .title("Test Export")
+                .headers(List.of("Name", "Formula", "CommaFormula", "Normal"))
+                .rows(List.of(
+                        List.of("=1+1", "+cmd|' /C calc'!A0", "-2+3", "@SUM(1,2)"),
+                        List.of("\t=1+1", "\r=1+1", " =HYPERLINK(\"http://x\")", "=1+1,2"),
+                        List.of("John Doe", "Doe, Jane", "Quote \"Test\"", "9876543210")
+                ))
+                .build();
+
+        exportService.exportCsv(data, response, "test_export");
+
+        String nl = System.lineSeparator();
+        String expected = String.join(nl,
+                "Name,Formula,CommaFormula,Normal",
+                "'=1+1,'+cmd|' /C calc'!A0,'-2+3,\"'@SUM(1,2)\"",
+                "'\t=1+1,\"'\r=1+1\",\"' =HYPERLINK(\"\"http://x\"\")\",\"'=1+1,2\"",
+                "John Doe,\"Doe, Jane\",\"Quote \"\"Test\"\"\",9876543210"
+        ) + nl;
+        assertEquals(expected, stringWriter.toString());
+    }
 }

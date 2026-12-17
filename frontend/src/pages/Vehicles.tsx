@@ -174,7 +174,7 @@ export const Vehicles: React.FC = () => {
     {
       header: 'Actions',
       render: (v) => (
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!v.isBlacklisted && (
             <Button variant="outline" size="sm" onClick={() => setEntryVehicle(v)}>
               Record Entry

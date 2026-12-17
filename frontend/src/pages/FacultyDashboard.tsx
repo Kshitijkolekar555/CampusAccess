@@ -208,7 +208,7 @@ export const FacultyDashboard: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto md:shrink-0">
             <Button
               variant="primary"
               onClick={() => setActiveTab('apply')}
@@ -767,7 +767,12 @@ export const FacultyDashboard: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <>
+                  <div className="sm:hidden flex items-center justify-between px-3 py-1.5 text-[11px] text-slate-500 bg-slate-50 border border-b-0 border-slate-200 rounded-t">
+                    <span>Swipe table to view all columns</span>
+                    <span aria-hidden="true">← →</span>
+                  </div>
+                  <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] bg-slate-50">
@@ -851,7 +856,8 @@ export const FacultyDashboard: React.FC = () => {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                  </div>
+                </>
               )}
             </Card>
           </motion.div>

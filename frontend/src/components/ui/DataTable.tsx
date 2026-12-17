@@ -44,8 +44,13 @@ export function DataTable<T extends Record<string, any>>({
   }
 
   return (
-    <div className="w-full overflow-x-auto bg-white rounded-[4px] border border-[--line]">
-      <table className="w-full text-left text-sm border-collapse">
+    <div className="w-full bg-white rounded-[4px] border border-[--line]">
+      <div className="sm:hidden flex items-center justify-between px-3 py-1.5 text-[11px] text-slate-500 bg-slate-50 border-b border-[--line]">
+        <span>Swipe table to view all columns</span>
+        <span aria-hidden="true">← →</span>
+      </div>
+      <div className="w-full overflow-x-auto">
+        <table className="w-full text-left text-sm border-collapse">
         <thead>
           <tr className="border-b border-[--line] bg-slate-50">
             {columns.map((col, i) => (
@@ -84,7 +89,8 @@ export function DataTable<T extends Record<string, any>>({
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
     </div>
   );
 }
