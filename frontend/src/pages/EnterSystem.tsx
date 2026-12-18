@@ -150,9 +150,32 @@ export const EnterSystem: React.FC = () => {
           <img src="/logo.png" alt="CampusAccess" style={{ height: 32, objectFit: 'contain' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              onClick={() => navigate('/login')}
-              aria-label="Guard Portal"
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                onClick={() => navigate('/admin/login')}
+                aria-label="Admin Login"
+                style={{
+                  background: '#14171c',
+                  border: '1px solid #14171c',
+                  borderRadius: 99,
+                  padding: '8px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  color: '#ffffff',
+                  fontFamily: 'Inter, sans-serif',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <Shield size={14} />
+                <span>Admin Login</span>
+              </button>
+              <button
+                onClick={() => navigate('/login')}
+                aria-label="Guard Portal"
               style={{
                 background: '#ffffff',
                 border: `1px solid ${C.lineDark}`,
@@ -184,6 +207,7 @@ export const EnterSystem: React.FC = () => {
               <Shield size={14} />
               <span>Guard Portal</span>
             </button>
+            </div>
           </div>
         </div>
       </header>

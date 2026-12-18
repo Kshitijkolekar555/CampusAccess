@@ -109,9 +109,10 @@ const BoomBarrierSVG = () => (
 );
 
 /* ─── main component ─────────────────────────────────────────────────────── */
-export const Login: React.FC = () => {
+export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SECURITY_GUARD' }) => {
+  const isAdminLogin = defaultRole === 'ADMIN';
   const [actionMode, setActionMode]       = useState<ActionMode>('LOGIN');
-  const [selectedRole, setSelectedRole]   = useState<UserRole>('SECURITY_GUARD');
+  const [selectedRole, setSelectedRole]   = useState<UserRole>(defaultRole);
   const [username, setUsername]           = useState('');
   const [password, setPassword]           = useState('');
   const [showPassword, setShowPassword]   = useState(false);
@@ -137,7 +138,7 @@ export const Login: React.FC = () => {
     try {
       const data = await authApi.login({ username: u, password, expectedRole: selectedRole });
       const userRole = data.user.role;
-      const isGuardMatch = (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER' || userRole === 'ADMIN');
+      const isGuardMatch = !isAdminLogin && (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER');
       const isDirectMatch = userRole === selectedRole;
 
       if (!isDirectMatch && !isGuardMatch) {
@@ -376,7 +377,7 @@ export const Login: React.FC = () => {
           <div style={{ marginBottom: 12 }}>
             <span style={{ fontFamily:'JetBrains Mono,monospace', fontSize:10.5, letterSpacing:'0.1em',
               textTransform:'uppercase', color:C.mute }}>
-              Guard Portal
+              {isAdminLogin ? 'Admin Portal' : 'Guard Portal'}
             </span>
           </div>
 
@@ -437,15 +438,15 @@ export const Login: React.FC = () => {
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  Security Guard
+                  {isAdminLogin ? 'System Administrator' : 'Security Guard'}
                 </button>
               </div>
 
               <UInput
-                label="Guard Username"
+                label={isAdminLogin ? 'Admin Username' : 'Guard Username'}
                 value={username}
                 onChange={setUsername}
-                placeholder="Enter guard username"
+                placeholder={isAdminLogin ? 'Enter admin username' : 'Enter guard username'}
                 icon={<UserIcon size={15}/>}
                 required
                 autoComplete="username"
@@ -479,7 +480,7 @@ export const Login: React.FC = () => {
                 </button>
               </div>
               <button type="submit" className="submit-btn" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign in as Guard'}
+                {loading ? 'Signing in…' : (isAdminLogin ? 'Sign in as Admin' : 'Sign in as Guard')}
                 {!loading && <ArrowRight size={14} className="arrow"/>}
               </button>
               <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: C.mute }}>

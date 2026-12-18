@@ -94,11 +94,7 @@ public class VisitorServiceImpl implements VisitorService {
         }
 
         // Prevent duplicate active check-in
-        visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(cleanMobile)
-                .ifPresent(v -> {
-                    throw new BadRequestException("Visitor with mobile " + cleanMobile
-                            + " is already checked in (Visitor ID: " + v.getId() + " at " + v.getTimeIn() + ")");
-                });
+        ensureNoActiveSameDayVisit(cleanMobile, null);
 
         // Automatic Watchlist Check
         List<WatchlistEntry> matches = watchlistRepository.findMatchingEntries(cleanMobile, cleanName);
@@ -195,6 +191,33 @@ public class VisitorServiceImpl implements VisitorService {
         ));
 
         return visitorMapper.toResponse(updatedVisitor);
+    }
+
+    /**
+     * Prevents duplicate active check-ins on the same day while auto-closing
+     * stale unclosed visits from previous days.
+     */
+    private void ensureNoActiveSameDayVisit(String cleanMobile, Long excludeVisitorId) {
+        visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(cleanMobile)
+                .ifPresent(v -> {
+                    if (excludeVisitorId != null && v.getId().equals(excludeVisitorId)) {
+                        return;
+                    }
+                    if (v.getStatus() == PassStatus.AUTO_CLOSED_EOD || v.getStatus() == PassStatus.REJECTED) {
+                        return;
+                    }
+                    if (v.getTimeIn() != null && v.getTimeIn().toLocalDate().isBefore(
+                            java.time.LocalDate.now(v.getTimeIn().getOffset()))) {
+                        v.setTimeOut(OffsetDateTime.now());
+                        v.setNotes((v.getNotes() != null ? v.getNotes() + " | " : "")
+                                + "Auto-closed stale previous-day visit");
+                        visitorRepository.save(v);
+                        return;
+                    }
+                    throw new BadRequestException("Visitor with mobile " + cleanMobile
+                            + " is already checked in (Visitor ID: " + v.getId() + " at " + v.getTimeIn()
+                            + "). Please check out before checking in again.");
+                });
     }
 
     @Override
@@ -411,11 +434,7 @@ public class VisitorServiceImpl implements VisitorService {
         // Prevent duplicate active check-in
         String cleanMobile = com.pict.gatesecurity.util.ValidationUtil.normalizePhone(request.getMobile());
         String cleanName = com.pict.gatesecurity.util.ValidationUtil.normalizeName(request.getName());
-        visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(cleanMobile)
-                .ifPresent(v -> {
-                    throw new BadRequestException("Visitor with mobile " + cleanMobile
-                            + " is already checked in (Visitor ID: " + v.getId() + " at " + v.getTimeIn() + ")");
-                });
+        ensureNoActiveSameDayVisit(cleanMobile, null);
 
         // Automatic Watchlist Check
         List<WatchlistEntry> matches = watchlistRepository.findMatchingEntries(cleanMobile, cleanName);
@@ -622,13 +641,7 @@ public class VisitorServiceImpl implements VisitorService {
             throw new BadRequestException("Visit has already been completed/closed at " + visitor.getTimeOut());
         }
         String cleanMobile = visitor.getMobile();
-        visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(cleanMobile)
-                .ifPresent(v -> {
-                    if (!v.getId().equals(visitor.getId())) {
-                        throw new BadRequestException("Visitor with mobile " + cleanMobile
-                                + " is already checked in (Visitor ID: " + v.getId() + " at " + v.getTimeIn() + ")");
-                    }
-                });
+        ensureNoActiveSameDayVisit(cleanMobile, visitor.getId());
 
         visitor.setStatus(PassStatus.APPROVED);
         visitor.setTimeIn(OffsetDateTime.now());

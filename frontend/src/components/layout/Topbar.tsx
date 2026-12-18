@@ -41,14 +41,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMenu }) => {
         </div>
       </div>
 
-      {/* Right controls: Role + User Profile + Logout */}
+      {/* Right controls: User Profile + Logout */}
       <div className="flex items-center gap-3 sm:gap-4">
-        {roleDisplay && (
-          <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold tracking-wider uppercase bg-indigo-50/80 text-indigo-700 border border-indigo-200/60">
-            <Shield className="w-3 h-3 text-indigo-500" />
-            {roleDisplay}
-          </span>
-        )}
 
         {/* User + logout */}
         <div className="flex items-center gap-2 sm:gap-3 pl-2 sm:pl-4 border-l border-slate-200">

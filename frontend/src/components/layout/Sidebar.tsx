@@ -32,7 +32,7 @@ const menuItems: MenuItem[] = [
 const CATS = [
   { key: 'overview',  label: 'Overview'      },
   { key: 'gate',      label: 'Gate & Ops'    },
-  { key: 'admin',     label: 'Admin'         },
+  { key: 'admin',     label: 'Account'       },
 ];
 
 const S = {
@@ -173,7 +173,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
             </div>
             <div className="min-w-0">
               <div className="text-xs font-bold text-slate-900 truncate">{user?.fullName || 'User'}</div>
-              <div className="text-[10px] text-slate-500 capitalize truncate">{user?.role?.toLowerCase() || 'Role'}</div>
             </div>
           </div>
           <button

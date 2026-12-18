@@ -189,7 +189,6 @@ public class VisitorController {
     }
 
     @GetMapping("/lookup/mobile")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN', 'STAFF')")
     @Operation(summary = "Lookup Returning Visitor by Mobile", description = "Fetches previous visitor details by mobile number as fallback when face does not match")
     public ResponseEntity<ApiResponse<VisitorResponse>> lookupVisitorByMobile(@RequestParam("mobile") String mobile) {
         VisitorResponse response = visitorService.findLatestByMobile(mobile);

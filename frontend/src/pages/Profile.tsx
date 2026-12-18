@@ -104,7 +104,6 @@ export const Profile: React.FC = () => {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 style={{ fontFamily: 'Inter, sans-serif', fontWeight: 600, fontSize: 17, color: '#f0ede8', margin: 0, letterSpacing: '-0.01em' }}>{user?.fullName}</h3>
-            <Badge variant="purple">{user?.role}</Badge>
           </div>
           <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, letterSpacing: '0.08em', color: 'rgba(255,255,255,0.3)', margin: '4px 0 0' }}>@{user?.username} · System Account</p>
         </div>

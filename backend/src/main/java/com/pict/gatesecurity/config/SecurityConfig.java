@@ -53,7 +53,9 @@ public class SecurityConfig {
             "/api/visitors/register-with-photo",
             "/api/v1/visitors/register-with-photo",
             "/api/visitors/request-token",
-            "/api/v1/visitors/request-token"
+            "/api/v1/visitors/request-token",
+            "/api/visitors/lookup/mobile",
+            "/api/v1/visitors/lookup/mobile"
     };
 
     @Bean

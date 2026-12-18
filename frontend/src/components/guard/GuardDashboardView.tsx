@@ -761,20 +761,39 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
     }
   };
 
-  const handleIssueForgotIdSlip = () => {
+  const handleIssueForgotIdSlip = async () => {
     if (!forgotIdResult) return;
-    const slipNumber = `FORGOT-ID-${Math.floor(100000 + Math.random() * 900000)}`;
     const now = new Date();
+    let passNumber = `FORGOT-ID-${Math.floor(100000 + Math.random() * 900000)}`;
+    try {
+      const created = await studentPassApi.createPass({
+        studentId: forgotIdResult.id,
+        reason: `Temporary Forgot-ID Entry Slip: ${entrySlipNotes}`,
+        destination: 'Campus Entry (Forgot ID)',
+        expectedReturnTime: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString(),
+      });
+      if (created?.id) {
+        passNumber = created.passNumber || passNumber;
+        await studentPassApi.approvePass(created.id, {
+          approved: true,
+          notes: 'Temporary Forgot-ID Entry Slip issued by Guard',
+        });
+      }
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to save temporary pass to student record');
+      return;
+    }
     setIssuedSlip({
       studentName: forgotIdResult.fullName,
       studentPrn: forgotIdResult.username,
-      passNumber: slipNumber,
+      passNumber,
       gateName: summaryData.gateName || 'Main Entrance Gate',
       timeIssued: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       notes: entrySlipNotes,
     });
     toast.success(`Temporary Entry Slip issued for ${forgotIdResult.fullName} (PRN: ${forgotIdResult.username})`);
     queryClient.invalidateQueries({ queryKey: ['guard-self-dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['student-passes'] });
   };
 
   // ─────────────────────────────────────────────────────────────────────────────

@@ -53,15 +53,15 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Successfully seeded campus gates.");
         }
 
-        // Seed default admin user if missing
-        if (userRepository.findByUsername("admin").isEmpty()) {
-            log.info("Seeding default admin user...");
+        // Seed single authorized admin user if missing
+        if (userRepository.findByUsername("revansutar56@gmail.com").isEmpty()) {
+            log.info("Seeding authorized admin user (revansutar56@gmail.com)...");
             userRepository.save(User.builder()
-                    .username("admin")
-                    .passwordHash(passwordEncoder.encode("ChangeMe@123"))
+                    .username("revansutar56@gmail.com")
+                    .passwordHash(passwordEncoder.encode("revansutar@56_"))
                     .role(UserRole.ADMIN)
-                    .fullName("PICT Administrator")
-                    .email("admin@pict.edu")
+                    .fullName("Revan Sutar (Admin)")
+                    .email("revansutar56@gmail.com")
                     .active(true)
                     .build());
         }

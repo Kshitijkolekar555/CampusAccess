@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, Camera, CheckCircle2, UserPlus, Sparkles,
   AlertCircle, RefreshCw, Users, CameraOff, Loader2, X, Shield,
-  Phone, Mail, MapPin, Car, FileText, ScanFace,
+  Phone, Mail, MapPin, Car, FileText, ScanFace, ChevronDown,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
@@ -95,6 +95,154 @@ const USelect: React.FC<{
 type Step = 'CAMERA' | 'RECOGNIZING' | 'RETURNING' | 'REGISTER' | 'CONFIRM';
 
 /* ── HOST options ─────────────────────────────────────────────────────────── */
+interface HostComboboxProps {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  options: any[];
+  placeholder?: string;
+}
+
+const HostCombobox: React.FC<HostComboboxProps> = ({
+  label, value, onChange, options, placeholder = 'e.g. Prof. Sharma',
+}) => {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const filtered = React.useMemo(() => {
+    const q = (open ? query : '').trim().toLowerCase();
+    if (!q) return options.slice(0, 50);
+    return options
+      .filter(
+        (f) =>
+          f.name?.toLowerCase().includes(q) ||
+          f.department?.toLowerCase().includes(q) ||
+          (f.empNo && String(f.empNo).toLowerCase().includes(q))
+      )
+      .slice(0, 50);
+  }, [options, query, open]);
+
+  return (
+    <div ref={containerRef} style={{ position: 'relative', marginBottom: 18 }}>
+      <label style={{
+        display: 'block', fontSize: 10.5, fontWeight: 700,
+        letterSpacing: '0.1em', textTransform: 'uppercase',
+        color: C.mute, marginBottom: 6,
+      }}>
+        {label}
+      </label>
+      <div style={{
+        display: 'flex', alignItems: 'center', gap: 8,
+        borderBottom: `1.5px solid ${open ? C.ink : C.line}`,
+        paddingBottom: 7, transition: 'border-color 0.2s',
+      }}>
+        <span style={{ color: C.mute, display: 'flex', flexShrink: 0 }}><Shield size={14} /></span>
+        <input
+          type="text"
+          value={value}
+          onFocus={() => {
+            setQuery('');
+            setOpen(true);
+          }}
+          onChange={(e) => {
+            const v = e.target.value;
+            onChange(v);
+            setQuery(v);
+            setOpen(true);
+          }}
+          placeholder={placeholder}
+          style={{
+            flex: 1, background: 'transparent', border: 'none', outline: 'none',
+            fontSize: 13.5, fontWeight: 500, color: C.text, padding: 0,
+            fontFamily: 'inherit',
+          }}
+        />
+        {value && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange('');
+              setQuery('');
+              setOpen(true);
+            }}
+            title="Clear host"
+            style={{
+              background: 'none', border: 'none', padding: 2, cursor: 'pointer',
+              color: C.mute, display: 'flex', alignItems: 'center',
+            }}
+          >
+            <X size={14} />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setQuery('');
+            setOpen((prev) => !prev);
+          }}
+          title="Toggle faculty list"
+          style={{
+            background: 'none', border: 'none', padding: 2, cursor: 'pointer',
+            color: C.mute, display: 'flex', alignItems: 'center',
+          }}
+        >
+          <ChevronDown size={14} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+        </button>
+      </div>
+      {open && (
+        <div style={{
+          position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 50,
+          marginTop: 4, maxHeight: 210, overflowY: 'auto',
+          background: '#fff', border: `1px solid ${C.line}`, borderRadius: 10,
+          boxShadow: '0 10px 25px rgba(20, 23, 28, 0.12)',
+        }}>
+          {filtered.length === 0 ? (
+            <div style={{ padding: '10px 12px', fontSize: 12, color: C.mute }}>
+              No matching faculty — using "{value}" as custom host
+            </div>
+          ) : (
+            filtered.map((f) => (
+              <button
+                key={`${f.name}-${f.email || f.empNo || f.department}`}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onChange(f.name);
+                  setQuery('');
+                  setOpen(false);
+                }}
+                style={{
+                  width: '100%', textAlign: 'left', padding: '8px 12px',
+                  background: f.name === value ? '#f3f4f6' : 'transparent',
+                  border: 'none', borderBottom: `1px solid ${C.line}`,
+                  cursor: 'pointer', display: 'flex', justifyContent: 'space-between',
+                  alignItems: 'center', fontSize: 13, color: C.text,
+                }}
+              >
+                <span style={{ fontWeight: 500 }}>{f.name}</span>
+                {f.department && (
+                  <span style={{ fontSize: 11, color: C.mute, marginLeft: 8 }}>{f.department}</span>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const HOST_TYPES = [
   { value: 'FACULTY', label: 'Faculty / Professor' },
   { value: 'HOD', label: 'Head of Department' },
@@ -450,19 +598,13 @@ export const VisitorPortal: React.FC = () => {
                     <UInput label="Mobile Number" value={mobile} onChange={setMobile} type="tel" placeholder="10-digit number" icon={<Phone size={14} />} required />
                   </div>
                   <UInput label="Email (optional)" value={email} onChange={setEmail} type="email" placeholder="you@example.com" icon={<Mail size={14} />} />
-                  <UInput
+                  <HostCombobox
                     label="Host Name / Person being visited"
                     value={hostName}
                     onChange={handleHostNameChange}
+                    options={facultyOptions}
                     placeholder="e.g. Prof. Sharma"
-                    icon={<Shield size={14} />}
-                    list="returning-faculty-list"
                   />
-                  <datalist id="returning-faculty-list">
-                    {facultyOptions.map(f => (
-                      <option key={`${f.name}-${f.email}`} value={f.name}>{`${f.name} (${f.department})`}</option>
-                    ))}
-                  </datalist>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} className="form-grid">
                     <USelect label="Host Type" value={hostType} onChange={setHostType} options={HOST_TYPES} required />
                     <USelect label="Department" value={hostDept} onChange={setHostDept} options={DEPARTMENTS} required />
@@ -515,19 +657,13 @@ export const VisitorPortal: React.FC = () => {
                     <UInput label="Mobile Number" value={mobile} onChange={setMobile} type="tel" placeholder="10-digit number" icon={<Phone size={14} />} required />
                   </div>
                   <UInput label="Email (optional)" value={email} onChange={setEmail} type="email" placeholder="you@example.com" icon={<Mail size={14} />} />
-                  <UInput
+                  <HostCombobox
                     label="Host Name / Person being visited"
                     value={hostName}
                     onChange={handleHostNameChange}
+                    options={facultyOptions}
                     placeholder="e.g. Prof. Sharma"
-                    icon={<Shield size={14} />}
-                    list="register-faculty-list"
                   />
-                  <datalist id="register-faculty-list">
-                    {facultyOptions.map(f => (
-                      <option key={`${f.name}-${f.email}`} value={f.name}>{`${f.name} (${f.department})`}</option>
-                    ))}
-                  </datalist>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }} className="form-grid">
                     <USelect label="Host Type" value={hostType} onChange={setHostType} options={HOST_TYPES} required />
                     <USelect label="Department" value={hostDept} onChange={setHostDept} options={DEPARTMENTS} required />

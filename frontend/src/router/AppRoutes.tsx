@@ -72,6 +72,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Guard/legacy login route — used by guards and as fallback */}
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/login" element={<Login defaultRole="ADMIN" />} />
 
       {/* ── General Protected Routes ──────────────────────────────────── */}
       <Route element={<ProtectedLayout />}>

@@ -53,6 +53,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 
 import { toast } from 'sonner';
 import { GuardDashboardView } from '../components/guard/GuardDashboardView';
+import { AdminDashboardView } from '../components/admin/AdminDashboardView';
 import { VisitorWebcamModal } from '../components/visitor/VisitorWebcamModal';
 import { FacultyDashboard } from './FacultyDashboard';
 
@@ -648,6 +649,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ defaultMode }) => {
     const studentName = user?.fullName || 'Shanaya';
 
     return <StudentDashboardView studentName={studentName} studentPrn={studentPrn} user={user} navigate={navigate} />;
+  }
+
+  // RENDER ADMIN DASHBOARD (Single-Admin Control Center)
+  if (isAdmin) {
+    return <AdminDashboardView />;
   }
 
   // RENDER FACULTY DASHBOARD (Identical design to Student module)
