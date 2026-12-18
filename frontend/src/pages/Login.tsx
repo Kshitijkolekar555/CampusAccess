@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { authApi } from '../api/auth';
@@ -109,9 +109,10 @@ const BoomBarrierSVG = () => (
 );
 
 /* ─── main component ─────────────────────────────────────────────────────── */
-export const Login: React.FC = () => {
+export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SECURITY_GUARD' }) => {
+  const isAdminLogin = defaultRole === 'ADMIN';
   const [actionMode, setActionMode]       = useState<ActionMode>('LOGIN');
-  const [selectedRole, setSelectedRole]   = useState<UserRole>('SECURITY_GUARD');
+  const [selectedRole, setSelectedRole]   = useState<UserRole>(defaultRole);
   const [username, setUsername]           = useState('');
   const [password, setPassword]           = useState('');
   const [showPassword, setShowPassword]   = useState(false);
@@ -128,6 +129,12 @@ export const Login: React.FC = () => {
   const { setAuth } = useAuthStore();
   const navigate    = useNavigate();
 
+  useEffect(() => {
+    setSelectedRole(defaultRole);
+    setActionMode('LOGIN');
+    setIsForgotPassword(false);
+  }, [defaultRole]);
+
   /* handlers ------------------------------------------------------------- */
   const handleStandardLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,7 +144,7 @@ export const Login: React.FC = () => {
     try {
       const data = await authApi.login({ username: u, password, expectedRole: selectedRole });
       const userRole = data.user.role;
-      const isGuardMatch = (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER' || userRole === 'ADMIN');
+      const isGuardMatch = !isAdminLogin && (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER');
       const isDirectMatch = userRole === selectedRole;
 
       if (!isDirectMatch && !isGuardMatch) {
@@ -376,7 +383,7 @@ export const Login: React.FC = () => {
           <div style={{ marginBottom: 12 }}>
             <span style={{ fontFamily:'JetBrains Mono,monospace', fontSize:10.5, letterSpacing:'0.1em',
               textTransform:'uppercase', color:C.mute }}>
-              Guard Portal
+              {isAdminLogin ? 'Admin Portal' : 'Guard Portal'}
             </span>
           </div>
 
@@ -387,9 +394,9 @@ export const Login: React.FC = () => {
           </h1>
           <p style={{ fontFamily:'Inter,sans-serif', fontSize:13, color:C.mute, margin:'0 0 28px 0' }}>
             {isForgotPassword
-              ? 'Enter your guard username or email to reset credentials.'
+              ? `Enter your ${isAdminLogin ? 'admin' : 'guard'} username or email to reset credentials.`
               : actionMode === 'LOGIN'
-              ? 'Enter your security guard credentials to access the terminal.'
+              ? `Enter your ${isAdminLogin ? 'system administrator' : 'security guard'} credentials to access the terminal.`
               : 'Enter registration details to create a guard account.'}
           </p>
 
@@ -400,7 +407,7 @@ export const Login: React.FC = () => {
                 label="Username or email"
                 value={forgotIdentifier}
                 onChange={setForgotIdentifier}
-                placeholder="guard1 or guard@pict.edu"
+                placeholder={isAdminLogin ? 'admin or admin@pict.edu' : 'guard1 or guard@pict.edu'}
                 icon={<Mail size={15}/>}
                 required
               />
@@ -422,7 +429,7 @@ export const Login: React.FC = () => {
               <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#f1f5f9', padding: 4, borderRadius: 6 }}>
                 <button
                   type="button"
-                  onClick={() => setSelectedRole('SECURITY_GUARD')}
+                  onClick={() => setSelectedRole(isAdminLogin ? 'ADMIN' : 'SECURITY_GUARD')}
                   style={{
                     flex: 1,
                     padding: '8px 8px',
@@ -437,15 +444,15 @@ export const Login: React.FC = () => {
                     transition: 'all 0.15s ease',
                   }}
                 >
-                  Security Guard
+                  {isAdminLogin ? 'System Administrator' : 'Security Guard'}
                 </button>
               </div>
 
               <UInput
-                label="Guard Username"
+                label={isAdminLogin ? 'Admin Username' : 'Guard Username'}
                 value={username}
                 onChange={setUsername}
-                placeholder="Enter guard username"
+                placeholder={isAdminLogin ? 'Enter admin username' : 'Enter guard username'}
                 icon={<UserIcon size={15}/>}
                 required
                 autoComplete="username"
@@ -479,27 +486,29 @@ export const Login: React.FC = () => {
                 </button>
               </div>
               <button type="submit" className="submit-btn" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign in as Guard'}
+                {loading ? 'Signing in…' : (isAdminLogin ? 'Sign in as Admin' : 'Sign in as Guard')}
                 {!loading && <ArrowRight size={14} className="arrow"/>}
               </button>
-              <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: C.mute }}>
-                Don't have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => { setActionMode('SIGNUP'); setIsForgotPassword(false); }}
-                  style={{
-                    background: 'none', border: 'none', color: C.accent, fontWeight: 600,
-                    cursor: 'pointer', padding: 0, textDecoration: 'underline', fontFamily: 'inherit',
-                  }}
-                >
-                  Create an account
-                </button>
-              </div>
+              {!isAdminLogin && (
+                <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: C.mute }}>
+                  Don't have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => { setActionMode('SIGNUP'); setIsForgotPassword(false); }}
+                    style={{
+                      background: 'none', border: 'none', color: C.accent, fontWeight: 600,
+                      cursor: 'pointer', padding: 0, textDecoration: 'underline', fontFamily: 'inherit',
+                    }}
+                  >
+                    Create an account
+                  </button>
+                </div>
+              )}
             </form>
           )}
 
           {/* ── REGISTER FORM ─────────────────────────────────────────────── */}
-          {!isForgotPassword && actionMode === 'SIGNUP' && (
+          {!isAdminLogin && !isForgotPassword && actionMode === 'SIGNUP' && (
             <form onSubmit={handleRegister}>
               <UInput label="Full name" value={regFullName} onChange={setRegFullName}
                 placeholder="e.g. Ramesh Shinde" icon={<UserIcon size={15}/>} required/>
@@ -534,7 +543,7 @@ export const Login: React.FC = () => {
           )}
 
           {/* ── DEMO PRESETS (collapsible) ─────────────────────────────────── */}
-          {actionMode === 'LOGIN' && !isForgotPassword && (
+          {!isAdminLogin && actionMode === 'LOGIN' && !isForgotPassword && (
             <details style={{ marginTop:28 }}>
               <summary style={{
                 cursor:'pointer', fontFamily:'Inter,sans-serif', fontSize:12,

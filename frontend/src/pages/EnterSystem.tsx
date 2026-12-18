@@ -100,6 +100,23 @@ export const EnterSystem: React.FC = () => {
           .portal-card { padding: 24px 20px !important; }
           .portal-card .action-btn { width: 100% !important; min-height: 44px !important; }
         }
+
+        @media (max-width: 560px) {
+          .enter-header-inner { padding: 0 10px !important; gap: 4px; }
+          .enter-logo { height: 22px !important; max-width: 105px !important; }
+          .enter-header-actions { gap: 5px !important; }
+          .enter-header-admin-btn, .enter-header-guard-btn {
+            padding: 5px 8px !important;
+            font-size: 11px !important;
+            gap: 4px !important;
+            min-height: 34px !important;
+          }
+          .enter-header-admin-btn svg, .enter-header-guard-btn svg {
+            width: 12px !important;
+            height: 12px !important;
+          }
+          .enter-home-btn { padding: 4px 2px !important; font-size: 11.5px !important; gap: 3px !important; }
+        }
       `}</style>
 
       {/* Header */}
@@ -112,7 +129,7 @@ export const EnterSystem: React.FC = () => {
         WebkitBackdropFilter: 'blur(12px)',
         borderBottom: `1px solid ${C.line}`,
       }}>
-        <div style={{
+        <div className="enter-header-inner" style={{
           maxWidth: 1040,
           margin: '0 auto',
           padding: '0 16px',
@@ -124,6 +141,7 @@ export const EnterSystem: React.FC = () => {
           <button
             onClick={() => navigate('/')}
             aria-label="Back to home"
+            className="enter-home-btn"
             style={{
               background: 'none',
               border: 'none',
@@ -147,43 +165,72 @@ export const EnterSystem: React.FC = () => {
             <span>Home</span>
           </button>
 
-          <img src="/logo.png" alt="CampusAccess" style={{ height: 32, objectFit: 'contain' }} />
+          <img src="/logo.png" alt="CampusAccess" className="enter-logo" style={{ height: 32, objectFit: 'contain' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button
-              onClick={() => navigate('/login')}
-              aria-label="Guard Portal"
-              style={{
-                background: '#ffffff',
-                border: `1px solid ${C.lineDark}`,
-                borderRadius: 8,
-                padding: '6px 12px',
-                fontSize: 12.5,
-                fontWeight: 500,
-                color: C.text,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                transition: 'all 0.18s ease',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                fontFamily: 'inherit',
-                minHeight: 38,
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.borderColor = C.accent;
-                e.currentTarget.style.color = C.accent;
-                e.currentTarget.style.background = C.accentLight;
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.borderColor = C.lineDark;
-                e.currentTarget.style.color = C.text;
-                e.currentTarget.style.background = '#ffffff';
-              }}
-            >
-              <Shield size={14} />
-              <span>Guard Portal</span>
-            </button>
+            <div className="enter-header-actions" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                onClick={() => navigate('/admin/login')}
+                aria-label="Admin Login"
+                className="enter-header-admin-btn"
+                style={{
+                  background: '#14171c',
+                  border: '1px solid #14171c',
+                  borderRadius: 99,
+                  padding: '8px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  color: '#ffffff',
+                  fontFamily: 'Inter, sans-serif',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
+                  minHeight: 38,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Shield size={14} />
+                <span>Admin Login</span>
+              </button>
+              <button
+                onClick={() => navigate('/login')}
+                aria-label="Guard Portal"
+                className="enter-header-guard-btn"
+                style={{
+                  background: '#ffffff',
+                  border: `1px solid ${C.lineDark}`,
+                  borderRadius: 8,
+                  padding: '6px 12px',
+                  fontSize: 12.5,
+                  fontWeight: 500,
+                  color: C.text,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  transition: 'all 0.18s ease',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                  fontFamily: 'inherit',
+                  minHeight: 38,
+                  whiteSpace: 'nowrap',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.borderColor = C.accent;
+                  e.currentTarget.style.color = C.accent;
+                  e.currentTarget.style.background = C.accentLight;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.borderColor = C.lineDark;
+                  e.currentTarget.style.color = C.text;
+                  e.currentTarget.style.background = '#ffffff';
+                }}
+              >
+                <Shield size={14} />
+                <span>Guard Portal</span>
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -474,42 +521,81 @@ export const EnterSystem: React.FC = () => {
             </motion.div>
           </div>
 
-          {/* Guard Portal Link */}
+          {/* Guard & Admin Portal Links */}
           <div style={{
             textAlign: 'center',
-            paddingTop: 12,
+            paddingTop: 14,
             borderTop: `1px solid ${C.line}`,
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '12px 28px',
           }}>
-            <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
-              Security personnel?
-            </p>
-            <button
-              onClick={() => navigate('/login')}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: 13.5,
-                fontWeight: 600,
-                color: C.accent,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 8px',
-                borderRadius: 4,
-                transition: 'all 0.15s ease',
-                fontFamily: 'inherit',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = C.accentLight;
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = 'none';
-              }}
-            >
-              <Shield size={14} />
-              Go to Guard Portal
-            </button>
+            <div>
+              <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
+                Security personnel?
+              </p>
+              <button
+                onClick={() => navigate('/login')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: C.accent,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 4,
+                  transition: 'all 0.15s ease',
+                  fontFamily: 'inherit',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = C.accentLight;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'none';
+                }}
+              >
+                <Shield size={14} />
+                Go to Guard Portal
+              </button>
+            </div>
+            <div>
+              <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
+                System administration?
+              </p>
+              <button
+                onClick={() => navigate('/admin/login')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: C.accent,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 4,
+                  transition: 'all 0.15s ease',
+                  fontFamily: 'inherit',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = C.accentLight;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'none';
+                }}
+              >
+                <Users size={14} />
+                Admin Login
+              </button>
+            </div>
           </div>
         </div>
       </main>

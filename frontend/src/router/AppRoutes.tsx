@@ -72,6 +72,7 @@ export const AppRoutes: React.FC = () => {
 
       {/* Guard/legacy login route — used by guards and as fallback */}
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/login" element={<Login defaultRole="ADMIN" />} />
 
       {/* ── General Protected Routes ──────────────────────────────────── */}
       <Route element={<ProtectedLayout />}>
@@ -79,13 +80,24 @@ export const AppRoutes: React.FC = () => {
         <Route path="/profile"   element={<Profile />} />
       </Route>
 
-      {/* ── Guard-Only Routes ─────────────────────────────────────────── */}
-      <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER']} />}>
+      {/* ── Guard & Admin Operations Routes ───────────────────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN']} />}>
         <Route path="/visitors" element={<Visitors />} />
         <Route path="/vehicles" element={<Vehicles />} />
         <Route path="/vendors"  element={<Vendors />} />
         <Route path="/guards"   element={<Guards />} />
         <Route path="/gates"    element={<Gates />} />
+        <Route path="/shifts"   element={<Shifts />} />
+      </Route>
+
+      {/* ── Admin User Management Route ───────────────────────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['ADMIN']} />}>
+        <Route path="/users" element={<Users />} />
+      </Route>
+
+      {/* ── Notifications (Admin Oversight) ───────────────────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['ADMIN']} />}>
+        <Route path="/notifications" element={<Notifications />} />
       </Route>
 
       {/* ── Passes & Outpasses (Guard, Student, Warden, Admin) ────────── */}
@@ -93,7 +105,6 @@ export const AppRoutes: React.FC = () => {
         <Route path="/student-passes"   element={<StudentPasses />} />
         <Route path="/outpasses"        element={<HostelOutpasses />} />
         <Route path="/faculty-outpasses" element={<Dashboard defaultMode="FACULTY_OUTPASSES" />} />
-        <Route path="/notifications"    element={<Navigate to="/dashboard" replace />} />
       </Route>
 
       {/* ── Faculty / Staff Routes ────────────────────────────────────── */}

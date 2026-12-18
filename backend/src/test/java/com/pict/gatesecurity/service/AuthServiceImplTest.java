@@ -130,6 +130,16 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void login_shouldFailWithUnauthorizedWhenAuthManagerThrowsDisabledException() {
+        LoginRequest request = LoginRequest.builder().username("testuser").password("password123").build();
+        when(authenticationManager.authenticate(any()))
+                .thenThrow(new org.springframework.security.authentication.DisabledException("User is disabled"));
+
+        assertThrows(com.pict.gatesecurity.exception.UnauthorizedException.class,
+                () -> authService.login(request));
+    }
+
+    @Test
     void refreshToken_shouldRotate() {
         RefreshTokenRequest request = new RefreshTokenRequest("old_refresh_token");
         OffsetDateTime future = OffsetDateTime.now().plusDays(1);

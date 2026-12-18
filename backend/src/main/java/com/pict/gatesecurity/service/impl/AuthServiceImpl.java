@@ -24,8 +24,10 @@ import com.pict.gatesecurity.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -76,6 +78,12 @@ public class AuthServiceImpl implements AuthService {
         } catch (BadCredentialsException e) {
             log.warn("Login failed for user {}: bad credentials", request.getUsername());
             throw new BadCredentialsException("Invalid username or password");
+        } catch (DisabledException e) {
+            log.warn("Login blocked for disabled user {}", request.getUsername());
+            throw new UnauthorizedException("Account is disabled");
+        } catch (AccountStatusException e) {
+            log.warn("Login blocked for user {} due to account status: {}", request.getUsername(), e.getMessage());
+            throw new UnauthorizedException("Account is locked or unavailable");
         }
 
         User user = userRepository.findFirstByUsernameIgnoreCase(cleanUsername)
