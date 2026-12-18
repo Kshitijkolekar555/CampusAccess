@@ -1,22 +1,14 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../store/authStore';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { setAuthPersistenceMode, useAuthStore } from '../store/authStore';
 import { authApi } from '../api/auth';
 import {
-  Eye, EyeOff, Lock, User as UserIcon, GraduationCap,
-  Mail, Phone, Shield, ArrowRight, ArrowLeft,
-  Building2, Users, ShieldCheck, ChevronDown,
+  Eye, EyeOff, Lock, User as UserIcon,
+  Mail, ArrowRight, ArrowLeft,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import {
-  validatePhone, validateEmail, validatePasswordStrength,
-  validateName, validatePrn, normalizePhone, normalizeEmail, normalizeName,
-} from '../utils/validation';
 import { UserRole } from '../types';
-
-/* ─── types ─────────────────────────────────────────────────────────────── */
-type ActionMode = 'LOGIN' | 'SIGNUP';
 
 /* ─── colour tokens (CSS custom properties used inline) ─────────────────── */
 const C = {
@@ -111,23 +103,23 @@ const BoomBarrierSVG = () => (
 /* ─── main component ─────────────────────────────────────────────────────── */
 export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SECURITY_GUARD' }) => {
   const isAdminLogin = defaultRole === 'ADMIN';
-  const [actionMode, setActionMode]       = useState<ActionMode>('LOGIN');
+  const isWardenLogin = defaultRole === 'HOSTEL_WARDEN';
   const [selectedRole, setSelectedRole]   = useState<UserRole>(defaultRole);
   const [username, setUsername]           = useState('');
   const [password, setPassword]           = useState('');
+  const [rememberMe, setRememberMe]       = useState(true);
   const [showPassword, setShowPassword]   = useState(false);
   const [loading, setLoading]             = useState(false);
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [forgotIdentifier, setForgotIdentifier] = useState('');
-  // registration
-  const [regFullName, setRegFullName]     = useState('');
-  const [regUsername, setRegUsername]     = useState('');
-  const [regEmail, setRegEmail]           = useState('');
-  const [regPhone, setRegPhone]           = useState('');
-  const [regPassword, setRegPassword]     = useState('');
 
   const { setAuth } = useAuthStore();
   const navigate    = useNavigate();
+
+  useEffect(() => {
+    setSelectedRole(defaultRole);
+    setIsForgotPassword(false);
+  }, [defaultRole]);
 
   /* handlers ------------------------------------------------------------- */
   const handleStandardLogin = async (e: React.FormEvent) => {
@@ -138,53 +130,19 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
     try {
       const data = await authApi.login({ username: u, password, expectedRole: selectedRole });
       const userRole = data.user.role;
-      const isGuardMatch = !isAdminLogin && (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER');
+      const isGuardMatch = !isAdminLogin && !isWardenLogin && (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER');
       const isDirectMatch = userRole === selectedRole;
 
       if (!isDirectMatch && !isGuardMatch) {
         toast.error(`Role mismatch: account is registered as [${userRole}], not [${selectedRole}].`);
         return;
       }
+      setAuthPersistenceMode(rememberMe);
       setAuth(data.user, data.accessToken, data.refreshToken);
       toast.success(`Welcome back, ${data.user.fullName}!`);
       navigate('/dashboard');
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Authentication failed. Please verify credentials.';
-      toast.error(msg);
-    } finally { setLoading(false); }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanName  = normalizeName(regFullName);
-    const cleanUser  = regUsername.trim();
-    const cleanEmail = regEmail ? normalizeEmail(regEmail) : '';
-    const cleanPhone = regPhone ? normalizePhone(regPhone) : '';
-    const nameErr = validateName(cleanName, 'Full Name');
-    if (nameErr) { toast.error(nameErr); return; }
-    if (!cleanUser) { toast.error('Username is required'); return; }
-    const passErr = validatePasswordStrength(regPassword);
-    if (passErr) { toast.error(passErr); return; }
-    if (cleanPhone) {
-      const pe = validatePhone(cleanPhone); if (pe) { toast.error(pe); return; }
-    }
-    if (cleanEmail) {
-      const ee = validateEmail(cleanEmail); if (ee) { toast.error(ee); return; }
-    }
-    setLoading(true);
-    try {
-      const targetRole = selectedRole === 'SECURITY_GUARD' ? 'GUARD' : selectedRole;
-      const newUser = await authApi.register({
-        fullName: cleanName, username: cleanUser,
-        email: cleanEmail || `${cleanUser.toLowerCase()}@pict.edu`,
-        phone: cleanPhone || undefined, password: regPassword, role: targetRole,
-      });
-      toast.success(`Account created for ${newUser?.fullName || regFullName}!`);
-      const data = await authApi.login({ username: regUsername, password: regPassword, expectedRole: selectedRole });
-      setAuth(data.user, data.accessToken, data.refreshToken);
-      navigate('/dashboard');
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Registration failed';
       toast.error(msg);
     } finally { setLoading(false); }
   };
@@ -195,37 +153,17 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
     setLoading(true);
     try {
       await authApi.forgotPassword({ usernameOrEmail: forgotIdentifier.trim() });
-      toast.success('Reset instructions sent — check your email.');
+      toast.success('If the account exists, a reset token has been sent to your registered email.');
       setIsForgotPassword(false); setForgotIdentifier('');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Password reset request failed');
     } finally { setLoading(false); }
   };
 
-  /* fill-form helper (does NOT auto-submit) */
-  const fillDemo = (u: string, p: string, role: UserRole) => {
-    setSelectedRole(role); setUsername(u); setPassword(p);
-  };
-
-  /* quick 1-click demo (fills + submits) */
-  const quickDemo = async (u: string, p: string, role: UserRole) => {
-    setSelectedRole(role); setUsername(u); setPassword(p);
-    setLoading(true);
-    try {
-      const data = await authApi.login({ username: u, password: p, expectedRole: role });
-      setAuth(data.user, data.accessToken, data.refreshToken);
-      toast.success(`Signed in as ${data.user.fullName}`);
-      navigate('/dashboard');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Authentication failed');
-    } finally { setLoading(false); }
-  };
-
   /* ─── derived ─────────────────────────────────────────────────────────── */
-  const roleLabel = ROLE_TITLE[selectedRole] || selectedRole;
-  const formTitle = isForgotPassword ? 'Reset password'
-    : actionMode === 'LOGIN' ? 'Sign in to your account'
-    : 'Create an account';
+  const portalEyebrow = isAdminLogin ? 'Admin Portal' : isWardenLogin ? 'Warden Portal' : 'Guard Portal';
+  const portalRoleLabel = isAdminLogin ? 'System Administrator' : isWardenLogin ? 'Hostel Warden' : 'Security Guard';
+  const formTitle = isForgotPassword ? 'Reset password' : 'Sign in to your account';
 
   /* ─── render ──────────────────────────────────────────────────────────── */
   return (
@@ -377,7 +315,7 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
           <div style={{ marginBottom: 12 }}>
             <span style={{ fontFamily:'JetBrains Mono,monospace', fontSize:10.5, letterSpacing:'0.1em',
               textTransform:'uppercase', color:C.mute }}>
-              {isAdminLogin ? 'Admin Portal' : 'Guard Portal'}
+              {portalEyebrow}
             </span>
           </div>
 
@@ -388,10 +326,8 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
           </h1>
           <p style={{ fontFamily:'Inter,sans-serif', fontSize:13, color:C.mute, margin:'0 0 28px 0' }}>
             {isForgotPassword
-              ? 'Enter your guard username or email to reset credentials.'
-              : actionMode === 'LOGIN'
-              ? 'Enter your security guard credentials to access the terminal.'
-              : 'Enter registration details to create a guard account.'}
+              ? `Enter your ${portalRoleLabel.toLowerCase()} username or email to request a reset token.`
+              : `Enter your ${portalRoleLabel.toLowerCase()} credentials to access the terminal.`}
           </p>
 
           {/* ── FORGOT PASSWORD ───────────────────────────────────────────── */}
@@ -401,7 +337,7 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
                 label="Username or email"
                 value={forgotIdentifier}
                 onChange={setForgotIdentifier}
-                placeholder="guard1 or guard@pict.edu"
+                placeholder={isWardenLogin ? 'warden.kulkarni@pict.edu' : isAdminLogin ? 'admin@pict.edu' : 'guard@pict.edu'}
                 icon={<Mail size={15}/>}
                 required
               />
@@ -411,42 +347,44 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
                   Back
                 </button>
                 <button type="submit" className="submit-btn" style={{ flex:2 }} disabled={loading}>
-                  {loading ? 'Sending…' : 'Send reset link'}
+                  {loading ? 'Sending…' : 'Send reset token'}
                 </button>
+              </div>
+              <div style={{ marginTop: 16, textAlign: 'center', fontSize: 12.5, color: C.mute }}>
+                Already received a reset token?{' '}
+                <Link to="/reset-password" style={{ color: C.accent, fontWeight: 600, textDecoration: 'underline' }}>
+                  Reset password now
+                </Link>
               </div>
             </form>
           )}
 
           {/* ── LOGIN FORM ────────────────────────────────────────────────── */}
-          {!isForgotPassword && actionMode === 'LOGIN' && (
+          {!isForgotPassword && (
             <form onSubmit={handleStandardLogin}>
               <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#f1f5f9', padding: 4, borderRadius: 6 }}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRole('SECURITY_GUARD')}
+                <div
                   style={{
                     flex: 1,
                     padding: '8px 8px',
                     borderRadius: 4,
-                    border: 'none',
                     fontSize: 11.5,
                     fontWeight: 600,
-                    cursor: 'default',
+                    textAlign: 'center',
                     background: '#ffffff',
                     color: '#0f172a',
                     boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                    transition: 'all 0.15s ease',
                   }}
                 >
-                  {isAdminLogin ? 'System Administrator' : 'Security Guard'}
-                </button>
+                  {portalRoleLabel}
+                </div>
               </div>
 
               <UInput
-                label={isAdminLogin ? 'Admin Username' : 'Guard Username'}
+                label={isAdminLogin ? 'Admin Username' : isWardenLogin ? 'Warden Username' : 'Guard Username'}
                 value={username}
                 onChange={setUsername}
-                placeholder={isAdminLogin ? 'Enter admin username' : 'Enter guard username'}
+                placeholder={isAdminLogin ? 'Enter admin username' : isWardenLogin ? 'Enter warden username' : 'Enter guard username'}
                 icon={<UserIcon size={15}/>}
                 required
                 autoComplete="username"
@@ -460,6 +398,7 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
                 icon={<Lock size={15}/>}
                 trailing={
                   <button type="button" onClick={() => setShowPassword(v => !v)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                     style={{ background:'none', border:'none', cursor:'pointer', color:C.mute, display:'flex', padding:0 }}>
                     {showPassword ? <EyeOff size={14}/> : <Eye size={14}/>}
                   </button>
@@ -470,8 +409,12 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
               {/* remember + forgot */}
               <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:24 }}>
                 <label style={{ display:'flex', alignItems:'center', gap:6, fontSize:12, color:C.mute, cursor:'pointer' }}>
-                  <input type="checkbox" defaultChecked
-                    style={{ accentColor:C.accent, width:13, height:13 }}/>
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    style={{ accentColor:C.accent, width:13, height:13 }}
+                  />
                   Remember me
                 </label>
                 <button type="button" onClick={() => setIsForgotPassword(true)}
@@ -480,90 +423,13 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
                 </button>
               </div>
               <button type="submit" className="submit-btn" disabled={loading}>
-                {loading ? 'Signing in…' : (isAdminLogin ? 'Sign in as Admin' : 'Sign in as Guard')}
+                {loading ? 'Signing in…' : `Sign in as ${ROLE_TITLE[selectedRole] || portalRoleLabel}`}
                 {!loading && <ArrowRight size={14} className="arrow"/>}
               </button>
-              <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: C.mute }}>
-                Don't have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => { setActionMode('SIGNUP'); setIsForgotPassword(false); }}
-                  style={{
-                    background: 'none', border: 'none', color: C.accent, fontWeight: 600,
-                    cursor: 'pointer', padding: 0, textDecoration: 'underline', fontFamily: 'inherit',
-                  }}
-                >
-                  Create an account
-                </button>
+              <div style={{ marginTop: 18, textAlign: 'center', fontSize: 12, color: C.mute, lineHeight: 1.5 }}>
+                Staff, guard, warden, and admin accounts are provisioned by System Administrators.
               </div>
             </form>
-          )}
-
-          {/* ── REGISTER FORM ─────────────────────────────────────────────── */}
-          {!isForgotPassword && actionMode === 'SIGNUP' && (
-            <form onSubmit={handleRegister}>
-              <UInput label="Full name" value={regFullName} onChange={setRegFullName}
-                placeholder="e.g. Ramesh Shinde" icon={<UserIcon size={15}/>} required/>
-              <UInput label="Guard Username" value={regUsername} onChange={setRegUsername}
-                placeholder="Choose guard username" icon={<Shield size={15}/>} required/>
-              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }} className="reg-grid">
-                <UInput label="Email" value={regEmail} onChange={setRegEmail}
-                  placeholder="guard@pict.edu" icon={<Mail size={15}/>}/>
-                <UInput label="Mobile" value={regPhone} onChange={setRegPhone}
-                  placeholder="9876543210" icon={<Phone size={15}/>}/>
-              </div>
-              <UInput label="Password" type="password" value={regPassword} onChange={setRegPassword}
-                placeholder="••••••••" icon={<Lock size={15}/>} required/>
-              <button type="submit" className="submit-btn" disabled={loading}>
-                {loading ? 'Creating account…' : `Register as Guard`}
-                {!loading && <ArrowRight size={14} className="arrow"/>}
-              </button>
-              <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: C.mute }}>
-                Already have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => { setActionMode('LOGIN'); setIsForgotPassword(false); }}
-                  style={{
-                    background: 'none', border: 'none', color: C.accent, fontWeight: 600,
-                    cursor: 'pointer', padding: 0, textDecoration: 'underline', fontFamily: 'inherit',
-                  }}
-                >
-                  Sign in
-                </button>
-              </div>
-            </form>
-          )}
-
-          {/* ── DEMO PRESETS (collapsible) ─────────────────────────────────── */}
-          {actionMode === 'LOGIN' && !isForgotPassword && (
-            <details style={{ marginTop:28 }}>
-              <summary style={{
-                cursor:'pointer', fontFamily:'Inter,sans-serif', fontSize:12,
-                color:C.mute, display:'flex', alignItems:'center', justifyContent:'space-between',
-                borderTop:`1px solid ${C.line}`, paddingTop:16, userSelect:'none',
-              }}>
-                <span>Quick demo test presets</span>
-                <ChevronDown size={13} style={{ color:C.mute }}/>
-              </summary>
-              <div style={{ marginTop:12, display:'flex', flexDirection:'column', gap:8 }}>
-                {[
-                  { user:'guard1', pass:'Guard123!', role:'SECURITY_GUARD' as UserRole, label:'Security Guard' },
-                ].map(d => (
-                  <div key={d.role} style={{
-                    display:'flex', alignItems:'center', justifyContent:'space-between',
-                    padding:'6px 0', borderBottom:`1px solid ${C.line}`,
-                  }}>
-                    <div>
-                      <span style={{ fontFamily:'Inter,sans-serif', fontSize:12, color:C.text, fontWeight:500 }}>{d.label}</span>
-                      <span style={{ fontFamily:'JetBrains Mono,monospace', fontSize:11, color:C.mute, marginLeft:8 }}>{d.user}</span>
-                    </div>
-                    <button className="demo-use" type="button" onClick={() => quickDemo(d.user, d.pass, d.role)}>
-                      Use & Sign In
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </details>
           )}
 
           {/* footer */}

@@ -153,16 +153,16 @@ export const FacultyDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* ── Top Advisory Card (Exact match with Student module security notice) ── */}
-      <div className="p-3.5 bg-amber-500/10 border border-amber-500/30 rounded flex items-center justify-between gap-3 flex-wrap">
+      <div className="p-3.5 bg-amber-50 border border-amber-300 rounded flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
-          <p className="text-xs text-amber-300 font-sans m-0">
+          <ShieldCheck className="w-4 h-4 text-amber-700 shrink-0" />
+          <p className="text-xs text-amber-900 font-sans m-0">
             <strong>Security Notice:</strong> Faculty out-passes are automatically synchronized with the Main Security Gate terminal.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span className="text-xs text-amber-200 font-mono font-medium">Live Gate Connection Active</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+          <span className="text-xs text-amber-900 font-mono font-semibold">Live Gate Connection Active</span>
         </div>
       </div>
 
@@ -199,7 +199,7 @@ export const FacultyDashboard: React.FC = () => {
               </span>
               <span className="text-slate-600">•</span>
               <span>
-                Role: <strong className="text-slate-200">FACULTY</strong>
+                Role: <strong className="text-slate-200">{user?.role || 'FACULTY'}</strong>
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-emerald-400 font-medium flex items-center gap-1">
@@ -435,7 +435,7 @@ export const FacultyDashboard: React.FC = () => {
                         <p className="text-slate-500 font-medium flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-indigo-600" /> Gate Location
                         </p>
-                        <p className="text-slate-900 font-extrabold text-sm mt-0.5">Main Gate (Gate 1)</p>
+                        <p className="text-slate-900 font-extrabold text-sm mt-0.5">{activeOutpass.gateName || 'Main Gate (Gate 1)'}</p>
                       </div>
 
                       <div className="bg-slate-50 p-4 rounded-lg border border-slate-200/80">
@@ -452,7 +452,11 @@ export const FacultyDashboard: React.FC = () => {
                           <Clock className="w-3.5 h-3.5 text-emerald-600" /> Permitted Departure
                         </p>
                         <p className="text-emerald-700 font-mono font-extrabold text-sm mt-0.5">
-                          {activeOutpass.departureTime || (activeOutpass.generatedAt ? new Date(activeOutpass.generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Immediate Exit')}
+                          {activeOutpass.departureTime
+                            ? new Date(activeOutpass.departureTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                            : (activeOutpass.generatedAt
+                                ? new Date(activeOutpass.generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                : 'Immediate Exit')}
                         </p>
                       </div>
 

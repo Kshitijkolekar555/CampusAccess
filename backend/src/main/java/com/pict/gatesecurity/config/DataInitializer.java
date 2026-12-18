@@ -1,20 +1,23 @@
 package com.pict.gatesecurity.config;
 
+import com.pict.gatesecurity.entity.FacultyProfile;
 import com.pict.gatesecurity.entity.Gate;
-import com.pict.gatesecurity.entity.StudentProfile;
 import com.pict.gatesecurity.entity.User;
 import com.pict.gatesecurity.entity.enums.UserRole;
+import com.pict.gatesecurity.repository.FacultyProfileRepository;
 import com.pict.gatesecurity.repository.GateRepository;
-import com.pict.gatesecurity.repository.StudentProfileRepository;
 import com.pict.gatesecurity.repository.UserRepository;
 import com.pict.gatesecurity.entity.Visitor;
 import com.pict.gatesecurity.repository.VisitorRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Arrays;
 
 @Component
 @RequiredArgsConstructor
@@ -23,9 +26,10 @@ public class DataInitializer implements CommandLineRunner {
 
     private final GateRepository gateRepository;
     private final UserRepository userRepository;
-    private final StudentProfileRepository studentProfileRepository;
+    private final FacultyProfileRepository facultyProfileRepository;
     private final VisitorRepository visitorRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Environment environment;
 
     @Override
     @Transactional
@@ -51,6 +55,24 @@ public class DataInitializer implements CommandLineRunner {
                     .active(true)
                     .build());
             log.info("Successfully seeded campus gates.");
+        }
+
+        // Ensure non-login system account for self-service visitor portal exists in every environment
+        if (userRepository.findByUsername("visitor_portal").isEmpty()) {
+            userRepository.save(User.builder()
+                    .username("visitor_portal")
+                    .passwordHash("$2a$12$DisabledSystemAccountNeverUsedForLogin000000000000000")
+                    .role(UserRole.VISITOR)
+                    .fullName("Self-Service Visitor Portal")
+                    .active(false)
+                    .isLateComerPermitted(false)
+                    .build());
+        }
+
+        boolean isProd = Arrays.asList(environment.getActiveProfiles()).contains("prod");
+        if (isProd) {
+            log.info("Production profile active: skipping demo user & sample visitor seeding.");
+            return;
         }
 
         // Seed single authorized admin user if missing
@@ -91,46 +113,40 @@ public class DataInitializer implements CommandLineRunner {
                     .build());
         }
 
-        userRepository.findByUsername("guard1@123").ifPresentOrElse(
-            u -> {
-                u.setPasswordHash(passwordEncoder.encode("Guard123_"));
-                userRepository.save(u);
-            },
-            () -> {
-                userRepository.save(User.builder()
-                        .username("guard1@123")
-                        .passwordHash(passwordEncoder.encode("Guard123_"))
-                        .role(UserRole.SECURITY_GUARD)
-                        .fullName("Security Guard 123")
-                        .email("guard1123@pict.edu")
-                        .active(true)
-                        .build());
-            }
-        );
-
-        if (userRepository.findFirstByUsernameIgnoreCase("student1").isEmpty()) {
-            log.info("Seeding default student user...");
-            User s1 = userRepository.save(User.builder()
-                    .username("student1")
-                    .passwordHash(passwordEncoder.encode("Student123!"))
-                    .role(UserRole.STUDENT)
-                    .fullName("Rohan Patil")
-                    .email("rohan.patil@pict.edu")
-                    .phone("9876543210")
-                    .active(true)
-                    .build());
-            studentProfileRepository.save(StudentProfile.builder()
-                    .user(s1)
-                    .prn("student1")
-                    .rollNumber("32101")
-                    .department("Computer Engineering")
-                    .academicYear("TE")
-                    .division("1")
+        if (userRepository.findByUsername("guard1@123").isEmpty()) {
+            log.info("Seeding guard1@123 user...");
+            userRepository.save(User.builder()
+                    .username("guard1@123")
+                    .passwordHash(passwordEncoder.encode("Guard123_"))
+                    .role(UserRole.SECURITY_GUARD)
+                    .fullName("Security Guard 123")
+                    .email("guard1123@pict.edu")
                     .active(true)
                     .build());
         }
 
+        // Legacy hardcoded TE E&TCE student account (student1) removed;
+        // students authenticate and register exclusively from All On-roll FE to Phd Students list 2026-27.xlsx.
 
+        if (userRepository.findFirstByUsernameIgnoreCase("faculty1").isEmpty()) {
+            log.info("Seeding default faculty user...");
+            User f1 = userRepository.save(User.builder()
+                    .username("faculty1")
+                    .passwordHash(passwordEncoder.encode("Faculty123!"))
+                    .role(UserRole.FACULTY)
+                    .fullName("Prof. A. K. Joshi")
+                    .email("faculty1@pict.edu")
+                    .phone("9876543211")
+                    .active(true)
+                    .build());
+            facultyProfileRepository.save(FacultyProfile.builder()
+                    .user(f1)
+                    .empNo("faculty1")
+                    .department("Computer Engineering")
+                    .staffType("Teaching")
+                    .active(true)
+                    .build());
+        }
 
         if (userRepository.findByUsername("warden1").isEmpty()) {
             log.info("Seeding default warden user...");

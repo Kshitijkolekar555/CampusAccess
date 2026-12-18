@@ -764,13 +764,21 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
   const handleIssueForgotIdSlip = async () => {
     if (!forgotIdResult) return;
     const now = new Date();
+    const expectedReturn = new Date(now.getTime() + 12 * 60 * 60 * 1000);
     let passNumber = `FORGOT-ID-${Math.floor(100000 + Math.random() * 900000)}`;
+    const validPhone = forgotIdResult.phone && /^[6-9][0-9]{9}$/.test(forgotIdResult.phone.trim())
+      ? forgotIdResult.phone.trim()
+      : undefined;
     try {
       const created = await studentPassApi.createPass({
-        studentId: forgotIdResult.id,
-        reason: `Temporary Forgot-ID Entry Slip: ${entrySlipNotes}`,
+        studentUserId: forgotIdResult.id,
+        studentName: forgotIdResult.fullName || forgotIdResult.username,
+        studentPrn: (forgotIdResult.username || '').trim().toUpperCase(),
+        studentMobile: validPhone,
+        purpose: `Temporary Forgot-ID Entry Slip: ${entrySlipNotes}`.slice(0, 250),
         destination: 'Campus Entry (Forgot ID)',
-        expectedReturnTime: new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString(),
+        departureTime: now.toISOString(),
+        expectedReturnTime: expectedReturn.toISOString(),
       });
       if (created?.id) {
         passNumber = created.passNumber || passNumber;
@@ -1139,17 +1147,9 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                 </div>
 
                 <div className="mt-3 pt-2 border-t border-slate-100">
-                  <button
-                    onClick={() => {
-                      setReviewModalPass({ ...outpass, passType: 'HOSTEL_OUTPASS' });
-                      setGuardApprovalNotes('Verified by gate security');
-                      setGuardRejectionReason('');
-                    }}
-                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs py-1.5 rounded transition flex items-center justify-center gap-1.5 shadow-xs cursor-pointer"
-                  >
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Review & Decide
-                  </button>
+                  <div className="w-full bg-amber-50 border border-amber-200 text-amber-800 font-medium text-xs py-1.5 px-2.5 rounded text-center">
+                    Awaiting Hostel Warden Approval
+                  </div>
                 </div>
               </div>
             ))}
@@ -1524,7 +1524,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Enter Student PRN (e.g. F24IT32, student1)"
+                    placeholder="Enter Enrollment No or Roll No (e.g. F260164, 10101)"
                     value={regularStudentQuery}
                     onChange={(e) => setRegularStudentQuery(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 pl-9 text-xs text-slate-900 font-mono uppercase focus:outline-none focus:border-indigo-500 focus:bg-white"
@@ -1695,7 +1695,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   Student PRN Lookup & Directory Verification
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Enter student PRN number (e.g. 310122446894, F24ET046) or Roll No to instantly verify college identity and check enrollment status.
+                  Enter student Enrollment No (e.g. F260164, C2K231296) or Roll No to instantly verify college identity and check enrollment status.
                 </p>
               </div>
 
@@ -1706,7 +1706,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Enter Student PRN No. (e.g. 310122446894 or F24ET046)"
+                    placeholder="Enter Enrollment No or Roll No (e.g. F260164 or 10101)"
                     value={forgotIdQuery}
                     onChange={(e) => setForgotIdQuery(e.target.value)}
                     className="w-full bg-slate-50 border border-slate-300 rounded px-3 py-2 pl-9 text-xs text-slate-900 font-mono uppercase focus:outline-none focus:border-indigo-500 focus:bg-white"
@@ -2948,7 +2948,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="e.g. F24ET046 or S25ET043"
+                    placeholder="e.g. F260164 or C2K231296"
                     value={rosterPrn}
                     onChange={(e) => setRosterPrn(e.target.value.toUpperCase())}
                     className="w-full bg-slate-50 border border-slate-300 rounded-md px-3 py-2 text-xs font-mono font-bold uppercase text-slate-900 focus:outline-none focus:border-indigo-600 focus:bg-white"

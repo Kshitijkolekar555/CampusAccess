@@ -24,6 +24,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import com.pict.gatesecurity.dto.visitor.VisitorRecognitionResponse;
+import com.pict.gatesecurity.dto.visitor.VisitorTokenDecisionRequest;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -161,8 +162,9 @@ public class VisitorController {
     @Operation(summary = "Approve Digital Token", description = "Guard or Faculty approves visitor digital token and admits them to campus")
     public ResponseEntity<ApiResponse<VisitorResponse>> approveDigitalToken(
             @PathVariable Long id,
+            @RequestBody(required = false) VisitorTokenDecisionRequest decision,
             @AuthenticationPrincipal UserDetails userDetails) {
-        VisitorResponse response = visitorService.approveToken(id, userDetails.getUsername());
+        VisitorResponse response = visitorService.approveToken(id, userDetails.getUsername(), decision);
         return ResponseEntity.ok(ApiResponse.success(response, "Digital token approved and visitor admitted"));
     }
 
@@ -171,8 +173,9 @@ public class VisitorController {
     @Operation(summary = "Reject Digital Token", description = "Guard or Faculty rejects visitor digital token pass")
     public ResponseEntity<ApiResponse<VisitorResponse>> rejectDigitalToken(
             @PathVariable Long id,
+            @RequestBody(required = false) VisitorTokenDecisionRequest decision,
             @AuthenticationPrincipal UserDetails userDetails) {
-        VisitorResponse response = visitorService.rejectToken(id, userDetails.getUsername());
+        VisitorResponse response = visitorService.rejectToken(id, userDetails.getUsername(), decision);
         return ResponseEntity.ok(ApiResponse.success(response, "Digital token rejected"));
     }
 

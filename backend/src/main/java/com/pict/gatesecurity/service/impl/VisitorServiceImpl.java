@@ -71,6 +71,9 @@ public class VisitorServiceImpl implements VisitorService {
     private final NotificationRepository notificationRepository;
     private final AuthorizedFacultyRepository authorizedFacultyRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pict.gatesecurity.util.QrCodeGenerator qrCodeGenerator;
+
     @Override
     @Transactional
     @CacheEvict(value = {CacheConfig.CACHE_ADMIN_DASHBOARD, CacheConfig.CACHE_GUARD_DASHBOARD}, allEntries = true)
@@ -152,14 +155,12 @@ public class VisitorServiceImpl implements VisitorService {
             visitor = visitorRepository.findById(request.getVisitorId())
                     .orElseThrow(() -> new ResourceNotFoundException("Visitor", "id", request.getVisitorId()));
         } else if (StringUtils.hasText(request.getPassCode())) {
-            try {
-                String idStr = request.getPassCode().replace("PICT-PASS-", "").trim();
-                Long id = Long.parseLong(idStr);
-                visitor = visitorRepository.findById(id)
-                        .orElseThrow(() -> new ResourceNotFoundException("Visitor with pass code: " + request.getPassCode()));
-            } catch (Exception e) {
-                throw new BadRequestException("Invalid pass code format: " + request.getPassCode());
-            }
+            com.pict.gatesecurity.util.QrCodeGenerator qr = qrCodeGenerator != null
+                    ? qrCodeGenerator
+                    : new com.pict.gatesecurity.util.QrCodeGenerator();
+            Long id = qr.verifyAndExtractVisitorId(request.getPassCode());
+            visitor = visitorRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Visitor with pass code: " + request.getPassCode()));
         } else if (StringUtils.hasText(request.getMobile())) {
             visitor = visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(request.getMobile())
                     .orElseThrow(() -> new ResourceNotFoundException("Active visitor with mobile: " + request.getMobile()));
@@ -307,11 +308,10 @@ public class VisitorServiceImpl implements VisitorService {
             String matchedFaceId = matchResult.getFaceId();
             var visitorOpt = visitorRepository.findFirstByFaceIdOrderByTimeInDesc(matchedFaceId);
 
-            // Fallback: If not found directly by faceId, check if any visitor has an unlinked photo matching this face
+            // Fallback: If not found directly by faceId, check recent unlinked visitors with photos
             if (visitorOpt.isEmpty()) {
-                List<Visitor> visitorsWithPhotos = visitorRepository.findAll().stream()
-                        .filter(v -> StringUtils.hasText(v.getPhotoPath()) || StringUtils.hasText(v.getPhotoUrl()))
-                        .toList();
+                List<Visitor> visitorsWithPhotos = visitorRepository.findRecentUnlinkedWithPhotos(
+                        org.springframework.data.domain.PageRequest.of(0, 50));
 
                 for (Visitor v : visitorsWithPhotos) {
                     String photoPath = StringUtils.hasText(v.getPhotoPath()) ? v.getPhotoPath() : v.getPhotoUrl();
@@ -381,6 +381,7 @@ public class VisitorServiceImpl implements VisitorService {
                 .numFaces(matchResult.getNumFaces())
                 .isAmbiguous(matchResult.getIsAmbiguous())
                 .matchType(matchResult.getMatchType())
+                .serviceUnavailable(Boolean.TRUE.equals(matchResult.getServiceUnavailable()))
                 .message(matchResult.getMessage() != null ? matchResult.getMessage() : "No matching visitor face record found.")
                 .quality(matchResult.getQuality())
                 .build();
@@ -390,6 +391,10 @@ public class VisitorServiceImpl implements VisitorService {
     @Transactional
     @CacheEvict(value = {CacheConfig.CACHE_ADMIN_DASHBOARD, CacheConfig.CACHE_GUARD_DASHBOARD}, allEntries = true)
     public VisitorResponse registerVisitorWithPhoto(MultipartFile photo, VisitorCheckInRequest request, String performingUsername) {
+        String cleanMobile = com.pict.gatesecurity.util.ValidationUtil.normalizePhone(request.getMobile());
+        String cleanName = com.pict.gatesecurity.util.ValidationUtil.normalizeName(request.getName());
+        ensureNoActiveSameDayVisit(cleanMobile, null);
+
         String photoPath = null;
         String faceId = null;
 
@@ -416,7 +421,7 @@ public class VisitorServiceImpl implements VisitorService {
                         log.info("Recognized and linked existing enrolled faceId={}", faceId);
                     }
                 }
-                log.info("Enrolled face with faceId={}", faceId);
+                log.info("Face enrollment result faceId={}", faceId);
             } catch (IOException e) {
                 log.error("Failed to save visitor photo file", e);
             }
@@ -427,14 +432,26 @@ public class VisitorServiceImpl implements VisitorService {
                 .orElseGet(() -> gateRepository.findAll().stream().findFirst()
                         .orElseThrow(() -> new ResourceNotFoundException("Gate", "id", gateId)));
 
-        User createdBy = userRepository.findByUsername(performingUsername)
-                .or(() -> userRepository.findFirstByOrderByIdAsc())
-                .orElse(null);
+        User authenticatedPerformer = StringUtils.hasText(performingUsername)
+                && !"visitor_portal".equalsIgnoreCase(performingUsername)
+                ? userRepository.findByUsername(performingUsername).orElse(null)
+                : null;
+        User createdBy = authenticatedPerformer != null ? authenticatedPerformer : resolvePortalSystemUser();
 
-        // Prevent duplicate active check-in
-        String cleanMobile = com.pict.gatesecurity.util.ValidationUtil.normalizePhone(request.getMobile());
-        String cleanName = com.pict.gatesecurity.util.ValidationUtil.normalizeName(request.getName());
-        ensureNoActiveSameDayVisit(cleanMobile, null);
+        boolean isGateOperator = authenticatedPerformer != null && authenticatedPerformer.getRole() != null && (
+                authenticatedPerformer.getRole() == com.pict.gatesecurity.entity.enums.UserRole.ADMIN
+                        || authenticatedPerformer.getRole() == com.pict.gatesecurity.entity.enums.UserRole.SECURITY_GUARD
+                        || authenticatedPerformer.getRole() == com.pict.gatesecurity.entity.enums.UserRole.GUARD
+                        || authenticatedPerformer.getRole() == com.pict.gatesecurity.entity.enums.UserRole.SECURITY_OFFICER
+        );
+
+        Optional<Visitor> latestVisitorOpt = visitorRepository.findFirstByMobileOrderByTimeInDesc(cleanMobile);
+        String resolvedPhoto = photoPath != null
+                ? photoPath
+                : (StringUtils.hasText(request.getPhotoUrl())
+                        ? request.getPhotoUrl().trim()
+                        : latestVisitorOpt.map(v -> StringUtils.hasText(v.getPhotoPath()) ? v.getPhotoPath() : v.getPhotoUrl()).orElse(null));
+        String resolvedFaceId = faceId != null ? faceId : latestVisitorOpt.map(Visitor::getFaceId).orElse(null);
 
         // Automatic Watchlist Check
         List<WatchlistEntry> matches = watchlistRepository.findMatchingEntries(cleanMobile, cleanName);
@@ -454,11 +471,11 @@ public class VisitorServiceImpl implements VisitorService {
                 .timeOut(null)
                 .idProofType(StringUtils.hasText(request.getIdProofType()) ? request.getIdProofType().trim() : "Digital Pass")
                 .idProofNumber(StringUtils.hasText(request.getIdProofNumber()) ? request.getIdProofNumber().trim() : "VT-" + (System.currentTimeMillis() % 1000000))
-                .photoUrl(photoPath != null ? photoPath : request.getPhotoUrl())
-                .photoPath(photoPath != null ? photoPath : request.getPhotoUrl())
-                .faceId(faceId != null ? faceId : (StringUtils.hasText(request.getPhotoUrl()) ? visitorRepository.findFirstByMobileOrderByTimeInDesc(request.getMobile()).map(Visitor::getFaceId).orElse(null) : null))
+                .photoUrl(resolvedPhoto)
+                .photoPath(resolvedPhoto)
+                .faceId(resolvedFaceId)
                 .isBlacklistedMatch(isBlacklistedMatch)
-                .status(PassStatus.PENDING)
+                .status(isGateOperator ? PassStatus.APPROVED : PassStatus.PENDING)
                 .notes(request.getNotes())
                 .createdBy(createdBy)
                 .build();
@@ -469,7 +486,8 @@ public class VisitorServiceImpl implements VisitorService {
         auditLogService.logAction(createdBy, "VISITOR_CHECK_IN_WITH_FACE", "Visitor", savedVisitor.getId(), null, Map.of(
                 "name", savedVisitor.getName(),
                 "mobile", savedVisitor.getMobile(),
-                "faceId", faceId != null ? faceId : "none"
+                "status", savedVisitor.getStatus().name(),
+                "faceId", resolvedFaceId != null ? resolvedFaceId : "none"
         ));
 
         return visitorMapper.toResponse(savedVisitor);
@@ -577,9 +595,11 @@ public class VisitorServiceImpl implements VisitorService {
                 .orElseGet(() -> gateRepository.findAll().stream().findFirst()
                         .orElseThrow(() -> new ResourceNotFoundException("Gate", "id", gateId)));
 
-        User createdBy = userRepository.findByUsername(performingUsername)
-                .or(() -> userRepository.findFirstByOrderByIdAsc())
-                .orElse(null);
+        User authenticatedTokenPerformer = StringUtils.hasText(performingUsername)
+                && !"visitor_portal".equalsIgnoreCase(performingUsername)
+                ? userRepository.findByUsername(performingUsername).orElse(null)
+                : null;
+        User createdBy = authenticatedTokenPerformer != null ? authenticatedTokenPerformer : resolvePortalSystemUser();
 
         // Automatic Watchlist Check
         List<WatchlistEntry> matches = watchlistRepository.findMatchingEntries(cleanMobile, cleanName);
@@ -632,6 +652,13 @@ public class VisitorServiceImpl implements VisitorService {
     @Transactional
     @CacheEvict(value = {CacheConfig.CACHE_ADMIN_DASHBOARD, CacheConfig.CACHE_GUARD_DASHBOARD}, allEntries = true)
     public VisitorResponse approveToken(Long id, String performingUsername) {
+        return approveToken(id, performingUsername, null);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_ADMIN_DASHBOARD, CacheConfig.CACHE_GUARD_DASHBOARD}, allEntries = true)
+    public VisitorResponse approveToken(Long id, String performingUsername, com.pict.gatesecurity.dto.visitor.VisitorTokenDecisionRequest decision) {
         Visitor visitor = visitorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Visitor", "id", id));
         if (visitor.getStatus() == PassStatus.APPROVED && visitor.getTimeOut() == null) {
@@ -645,7 +672,16 @@ public class VisitorServiceImpl implements VisitorService {
 
         visitor.setStatus(PassStatus.APPROVED);
         visitor.setTimeIn(OffsetDateTime.now());
-        visitor.setNotes((visitor.getNotes() != null ? visitor.getNotes() + " | " : "") + "Approved by Guard @" + performingUsername);
+        StringBuilder noteSuffix = new StringBuilder("Approved by @").append(performingUsername);
+        if (decision != null) {
+            if (StringUtils.hasText(decision.getRoomNumber())) {
+                noteSuffix.append(" | Room/Lab: ").append(decision.getRoomNumber().trim());
+            }
+            if (StringUtils.hasText(decision.getNotes())) {
+                noteSuffix.append(" | Note: ").append(decision.getNotes().trim());
+            }
+        }
+        visitor.setNotes((visitor.getNotes() != null && !visitor.getNotes().isBlank() ? visitor.getNotes() + " | " : "") + noteSuffix);
         Visitor saved = visitorRepository.save(visitor);
 
         User performer = userRepository.findByUsername(performingUsername).orElse(null);
@@ -660,11 +696,25 @@ public class VisitorServiceImpl implements VisitorService {
     @Transactional
     @CacheEvict(value = {CacheConfig.CACHE_ADMIN_DASHBOARD, CacheConfig.CACHE_GUARD_DASHBOARD}, allEntries = true)
     public VisitorResponse rejectToken(Long id, String performingUsername) {
+        return rejectToken(id, performingUsername, null);
+    }
+
+    @Override
+    @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_ADMIN_DASHBOARD, CacheConfig.CACHE_GUARD_DASHBOARD}, allEntries = true)
+    public VisitorResponse rejectToken(Long id, String performingUsername, com.pict.gatesecurity.dto.visitor.VisitorTokenDecisionRequest decision) {
         Visitor visitor = visitorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Visitor", "id", id));
         visitor.setStatus(PassStatus.REJECTED);
         visitor.setTimeOut(OffsetDateTime.now());
-        visitor.setNotes((visitor.getNotes() != null ? visitor.getNotes() + " | " : "") + "Rejected by Guard @" + performingUsername);
+        StringBuilder noteSuffix = new StringBuilder("Rejected by @").append(performingUsername);
+        if (decision != null) {
+            String reasonText = StringUtils.hasText(decision.getReason()) ? decision.getReason() : decision.getNotes();
+            if (StringUtils.hasText(reasonText)) {
+                noteSuffix.append(" | Reason: ").append(reasonText.trim());
+            }
+        }
+        visitor.setNotes((visitor.getNotes() != null && !visitor.getNotes().isBlank() ? visitor.getNotes() + " | " : "") + noteSuffix);
         Visitor saved = visitorRepository.save(visitor);
 
         User performer = userRepository.findByUsername(performingUsername).orElse(null);
@@ -791,12 +841,15 @@ public class VisitorServiceImpl implements VisitorService {
             }
         }
 
-        // 5. Match against registered faculty users (full name or substring match)
-        List<User> facultyUsers = userRepository.findAll().stream()
-                .filter(this::isFacultyRole)
-                .toList();
+        // 5. Match against registered faculty/staff users via indexed role query
+        List<User> facultyUsers = userRepository.findByRoleIn(
+                List.of(
+                        com.pict.gatesecurity.entity.enums.UserRole.FACULTY,
+                        com.pict.gatesecurity.entity.enums.UserRole.STAFF,
+                        com.pict.gatesecurity.entity.enums.UserRole.HOD));
 
         for (User u : facultyUsers) {
+            if (!isFacultyRole(u)) continue;
             String uName = u.getFullName() != null ? u.getFullName().trim().toLowerCase() : "";
             String target = clean.toLowerCase();
             if (!uName.isEmpty() && (uName.equals(target) || uName.contains(target) || target.contains(uName))) {
@@ -805,6 +858,18 @@ public class VisitorServiceImpl implements VisitorService {
         }
 
         return null;
+    }
+
+    private User resolvePortalSystemUser() {
+        return userRepository.findByUsername("visitor_portal")
+                .orElseGet(() -> userRepository.save(User.builder()
+                        .username("visitor_portal")
+                        .passwordHash("$2a$12$DisabledSystemAccountNeverUsedForLogin000000000000000")
+                        .role(com.pict.gatesecurity.entity.enums.UserRole.VISITOR)
+                        .fullName("Self-Service Visitor Portal")
+                        .active(false)
+                        .isLateComerPermitted(false)
+                        .build()));
     }
 
     private boolean isFacultyRole(User user) {

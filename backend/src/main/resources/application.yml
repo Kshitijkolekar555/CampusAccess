@@ -150,3 +150,4 @@ app:
 face:
   service:
     url: ${FACE_SERVICE_URL:http://localhost:8001}
+    api-key: ${FACE_SERVICE_API_KEY:}

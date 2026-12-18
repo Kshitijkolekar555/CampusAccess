@@ -80,12 +80,16 @@ public class ExportServiceImpl implements ExportService {
                 for (int j = 0; j < rowData.size(); j++) {
                     Cell cell = row.createCell(j);
                     String value = rowData.get(j);
-                    cell.setCellValue(value != null ? value : "");
+                    cell.setCellValue(neutralizeCsvFormula(value != null ? value : ""));
                 }
             }
 
             for (int i = 0; i < data.getHeaders().size(); i++) {
-                sheet.autoSizeColumn(i);
+                try {
+                    sheet.autoSizeColumn(i);
+                } catch (Exception e) {
+                    sheet.setColumnWidth(i, 20 * 256);
+                }
             }
 
             workbook.write(response.getOutputStream());

@@ -1,16 +1,23 @@
 import os
 import uuid
 import io
+import hmac
 import logging
+import threading
 import numpy as np
 import cv2
 from PIL import Image
-from fastapi import FastAPI, File, UploadFile, HTTPException, Form
+from fastapi import FastAPI, File, UploadFile, HTTPException, Form, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 import db
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("face-service")
+
+FACE_SERVICE_API_KEY = os.environ.get("FACE_SERVICE_API_KEY", "").strip()
+_allowed_origins = [
+    o.strip() for o in os.environ.get("FACE_CORS_ORIGINS", "http://localhost:8080,http://backend:8080").split(",") if o.strip()
+]
 
 app = FastAPI(
     title="CampusAccess Neural Face Recognition Microservice",
@@ -20,11 +27,18 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Face-Service-Key"],
 )
+
+_model_lock = threading.Lock()
+
+
+def verify_internal_key(x_face_service_key: str = Header(default="")):
+    if FACE_SERVICE_API_KEY and not hmac.compare_digest(x_face_service_key or "", FACE_SERVICE_API_KEY):
+        raise HTTPException(status_code=401, detail="Unauthorized face-service request")
 
 # Initialize Database
 db.init_db()
@@ -133,8 +147,9 @@ def process_and_extract_face(image_bytes: bytes):
 
     # ── Path A: ONNX YuNet + SFace (full recognition) ─────────────────────────────
     if detector is not None and recognizer is not None:
-        detector.setInputSize((iw, ih))
-        _, faces = detector.detect(img_bgr)
+        with _model_lock:
+            detector.setInputSize((iw, ih))
+            _, faces = detector.detect(img_bgr)
 
         if faces is None or len(faces) == 0:
             q_info = check_image_quality(img_bgr, None)
@@ -159,8 +174,9 @@ def process_and_extract_face(image_bytes: bytes):
         enhanced_bgr = cv2.cvtColor(cv2.merge((l_clahe, a_chan, b_chan)), cv2.COLOR_LAB2BGR)
 
         # Precise 5-point affine crop and alignment using enhanced luminance
-        aligned_face = recognizer.alignCrop(enhanced_bgr, best_face)
-        embedding = recognizer.feature(aligned_face)
+        with _model_lock:
+            aligned_face = recognizer.alignCrop(enhanced_bgr, best_face)
+            embedding = recognizer.feature(aligned_face)
         norm = np.linalg.norm(embedding)
         if norm > 0:
             embedding = embedding / norm
@@ -201,50 +217,53 @@ def health_check():
     }
 
 @app.post("/enroll")
-async def enroll_face(file: UploadFile = File(...)):
+async def enroll_face(
+    file: UploadFile = File(...),
+    _: None = Depends(verify_internal_key)
+):
     """
-    Enrolls a new face from a visitor photo using OpenCV YuNet + SFace neural models,
-    with automatic fallback if needed.
+    Enrolls a new face from a visitor photo using OpenCV YuNet + SFace neural models.
+    Rejects missing/unextractable faces rather than storing dummy vectors.
     """
     try:
         contents = await file.read()
         embedding, q_info, num_faces = process_and_extract_face(contents)
 
         if num_faces == 0:
-            logger.warning("No face detected in photo, continuing with generated fallback face ID")
-            q_info = q_info or {"blur_score": 100.0, "mean_luminance": 128.0, "issues": []}
+            raise HTTPException(
+                status_code=422,
+                detail="No face detected in photo. Enrollment requires a clear frontal face."
+            )
+
+        if embedding is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Unable to extract biometric embedding from photo (model unavailable or insufficient quality)."
+            )
 
         face_id = str(uuid.uuid4())
-        if embedding is not None:
-            db.save_embedding(face_id, embedding)
-        else:
-            dummy_vec = np.zeros(128, dtype=np.float32)
-            db.save_embedding(face_id, dummy_vec)
+        db.save_embedding(face_id, embedding)
 
-        logger.info(f"Enrolled face successfully: faceId={face_id} (fallback={embedding is None})")
+        logger.info(f"Enrolled face successfully: faceId={face_id}")
         return {
             "faceId": face_id,
             "enrolled": True,
-            "numFaces": num_faces if num_faces > 0 else 1,
+            "numFaces": num_faces,
             "quality": q_info,
-            "mode": "onnx" if embedding is not None else "fallback"
+            "mode": "onnx"
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error during face enrollment: {str(e)}", exc_info=True)
-        face_id = str(uuid.uuid4())
-        return {
-            "faceId": face_id,
-            "enrolled": True,
-            "numFaces": 1,
-            "quality": {},
-            "mode": "fallback"
-        }
+        raise HTTPException(status_code=500, detail=f"Enrollment failed: {str(e)}")
 
 
 @app.post("/recognize")
 async def recognize_face(
     file: UploadFile = File(...),
-    threshold: float = Form(0.40)
+    threshold: float = Form(0.40),
+    _: None = Depends(verify_internal_key)
 ):
     """
     Recognizes a face from captured camera photo.
@@ -274,14 +293,27 @@ async def recognize_face(
                 "quality": q_info
             }
 
-        if embedding is None:
+        if detector is None or recognizer is None:
             return {
                 "matched": False,
                 "faceId": None,
                 "distance": 1.0,
                 "similarity": 0.0,
                 "numFaces": num_faces,
-                "message": ", ".join(q_info.get("issues", ["Low image quality"])),
+                "serviceUnavailable": True,
+                "message": "Biometric recognition ONNX models are not loaded on the face service.",
+                "quality": q_info
+            }
+
+        if embedding is None:
+            issues = q_info.get("issues") or ["Face image quality is too low for recognition."]
+            return {
+                "matched": False,
+                "faceId": None,
+                "distance": 1.0,
+                "similarity": 0.0,
+                "numFaces": num_faces,
+                "message": ", ".join(issues),
                 "quality": q_info
             }
 
@@ -338,7 +370,10 @@ async def recognize_face(
         raise HTTPException(status_code=500, detail=f"Recognition failed: {str(e)}")
 
 @app.delete("/embedding/{face_id}")
-async def delete_face_embedding(face_id: str):
+async def delete_face_embedding(
+    face_id: str,
+    _: None = Depends(verify_internal_key)
+):
     """
     Deletes a stored face embedding by faceId.
     Called when a visitor is deleted from the main system.

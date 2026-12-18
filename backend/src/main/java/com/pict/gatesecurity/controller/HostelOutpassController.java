@@ -55,8 +55,8 @@ public class HostelOutpassController {
     }
 
     @PutMapping("/{outpassId}/approve")
-    @PreAuthorize("hasAnyRole('HOSTEL_WARDEN', 'ADMIN', 'SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER')")
-    @Operation(summary = "Approve or Reject Outpass", description = "Warden, Admin, or Guard approves/rejects a pending outpass")
+    @PreAuthorize("hasAnyRole('HOSTEL_WARDEN', 'ADMIN')")
+    @Operation(summary = "Approve or Reject Outpass", description = "Hostel Warden or Admin approves/rejects a pending outpass")
     public ResponseEntity<ApiResponse<HostelOutpassResponse>> approveOutpass(
             @PathVariable Long outpassId,
             @Valid @RequestBody HostelOutpassApprovalRequest request,

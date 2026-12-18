@@ -31,6 +31,7 @@ export type UserRole =
   | 'STUDENT'
   | 'STAFF'
   | 'FACULTY'
+  | 'HOD'
   | 'GUARD';
 
 export type HostType =

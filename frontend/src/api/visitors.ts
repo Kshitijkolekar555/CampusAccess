@@ -7,8 +7,12 @@ export const visitorApi = {
     return res.data.data;
   },
 
-  checkOut: async (data: { visitorId?: number; passNumber?: string; mobile?: string }) => {
-    const res = await api.post<ApiResponse<Visitor>>('/visitors/check-out', data);
+  checkOut: async (data: { visitorId?: number; passCode?: string; passNumber?: string; mobile?: string; notes?: string }) => {
+    const payload = {
+      ...data,
+      passCode: data.passCode || data.passNumber,
+    };
+    const res = await api.post<ApiResponse<Visitor>>('/visitors/check-out', payload);
     return res.data.data;
   },
 
@@ -87,13 +91,13 @@ export const visitorApi = {
     return res.data.data;
   },
 
-  approveToken: async (id: number) => {
-    const res = await api.put<ApiResponse<Visitor>>(`/visitors/${id}/approve`);
+  approveToken: async (id: number, decision?: { notes?: string; roomNumber?: string }) => {
+    const res = await api.put<ApiResponse<Visitor>>(`/visitors/${id}/approve`, decision || {});
     return res.data.data;
   },
 
-  rejectToken: async (id: number) => {
-    const res = await api.put<ApiResponse<Visitor>>(`/visitors/${id}/reject`);
+  rejectToken: async (id: number, decision?: { reason?: string; notes?: string }) => {
+    const res = await api.put<ApiResponse<Visitor>>(`/visitors/${id}/reject`, decision || {});
     return res.data.data;
   },
 };

@@ -31,6 +31,9 @@ spring:
   flyway:
     enabled: false
 
+server:
+  port: ${SERVER_PORT:8081}
+
 logging:
   level:
     root: INFO

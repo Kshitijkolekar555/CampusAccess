@@ -4,6 +4,7 @@ import com.pict.gatesecurity.dto.visitor.VisitorCheckInRequest;
 import com.pict.gatesecurity.dto.visitor.VisitorCheckOutRequest;
 import com.pict.gatesecurity.dto.visitor.VisitorResponse;
 import com.pict.gatesecurity.dto.visitor.VisitorRecognitionResponse;
+import com.pict.gatesecurity.dto.visitor.VisitorTokenDecisionRequest;
 import com.pict.gatesecurity.entity.enums.HostDepartment;
 import com.pict.gatesecurity.entity.enums.HostType;
 import org.springframework.data.domain.Page;
@@ -26,7 +27,9 @@ public interface VisitorService {
     VisitorResponse requestToken(org.springframework.web.multipart.MultipartFile photo, VisitorCheckInRequest request, String performingUsername);
     List<VisitorResponse> getPendingTokens();
     VisitorResponse approveToken(Long id, String performingUsername);
+    VisitorResponse approveToken(Long id, String performingUsername, VisitorTokenDecisionRequest decision);
     VisitorResponse rejectToken(Long id, String performingUsername);
+    VisitorResponse rejectToken(Long id, String performingUsername, VisitorTokenDecisionRequest decision);
     VisitorResponse getMyActiveToken(String performingUsername);
     List<VisitorResponse> getMyPendingRequests(String username);
 }

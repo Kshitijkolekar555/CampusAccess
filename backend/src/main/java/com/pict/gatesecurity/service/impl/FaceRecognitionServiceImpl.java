@@ -27,7 +27,16 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
     @Value("${face.service.url:http://localhost:8001}")
     private String faceServiceUrl;
 
+    @Value("${face.service.api-key:}")
+    private String faceServiceApiKey;
+
     private final RestTemplate restTemplate = new RestTemplate();
+
+    private void applyInternalApiKey(HttpHeaders headers) {
+        if (faceServiceApiKey != null && !faceServiceApiKey.isBlank()) {
+            headers.set("X-Face-Service-Key", faceServiceApiKey);
+        }
+    }
 
     @Override
     public FaceRecognitionResponse recognize(MultipartFile photo) {
@@ -51,6 +60,7 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
             String url = faceServiceUrl + "/recognize";
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+            applyInternalApiKey(headers);
 
             MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
             body.add("file", new FileSystemResource(photoFile));
@@ -68,6 +78,7 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
                 Boolean isAmbiguous = Boolean.TRUE.equals(resMap.get("isAmbiguous"));
                 String message = (String) resMap.get("message");
                 String matchType = (String) resMap.get("matchType");
+                Boolean serviceUnavailable = Boolean.TRUE.equals(resMap.get("serviceUnavailable"));
                 Map<String, Object> quality = (Map<String, Object>) resMap.get("quality");
 
                 log.info("Face recognition service response: matched={}, faceId={}, distance={}, similarity={}, matchType={}", matched, faceId, distance, similarity, matchType);
@@ -80,6 +91,7 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
                         .isAmbiguous(isAmbiguous)
                         .matchType(matchType)
                         .message(message)
+                        .serviceUnavailable(serviceUnavailable)
                         .quality(quality)
                         .build();
             }
@@ -91,7 +103,8 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
                 .matched(false)
                 .distance(1.0)
                 .similarity(0.0)
-                .message("Face recognition microservice is currently unreachable")
+                .serviceUnavailable(true)
+                .message("Face recognition microservice is currently unreachable at " + faceServiceUrl)
                 .build();
     }
 
@@ -117,6 +130,7 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
             String url = faceServiceUrl + "/enroll";
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+            applyInternalApiKey(headers);
 
             MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
             body.add("file", new FileSystemResource(photoFile));
@@ -152,7 +166,9 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
         }
         try {
             String url = faceServiceUrl + "/embedding/" + faceId;
-            restTemplate.delete(url);
+            HttpHeaders headers = new HttpHeaders();
+            applyInternalApiKey(headers);
+            restTemplate.exchange(url, HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
             log.info("Face embedding deleted for faceId={}", faceId);
             return true;
         } catch (Exception e) {

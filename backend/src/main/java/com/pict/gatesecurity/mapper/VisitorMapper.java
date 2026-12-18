@@ -18,7 +18,7 @@ public class VisitorMapper {
         }
 
         String passNumber = "PICT-PASS-" + String.format("%06d", visitor.getId());
-        String qrPayload = "PICT-VISITOR:" + visitor.getId() + ":" + visitor.getMobile() + ":" + passNumber;
+        String qrPayload = qrCodeGenerator.signVisitorQrPayload(visitor.getId(), visitor.getMobile(), passNumber);
         String qrCodeDataUrl = qrCodeGenerator.generateQrCodeBase64(qrPayload, 250, 250);
 
         return VisitorResponse.builder()

@@ -11,6 +11,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -36,5 +39,14 @@ public class StudentAuthController {
         AuthResponse response = studentAuthService.registerStudent(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created(response, "Student account created successfully"));
+    }
+
+    @GetMapping("/my-profile")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Get Authenticated Student Profile", description = "Fetches student directory details from the 2026-27 institutional database")
+    public ResponseEntity<ApiResponse<StudentVerifyResponse>> getMyProfile(
+            @AuthenticationPrincipal UserDetails userDetails) {
+        StudentVerifyResponse response = studentAuthService.getMyProfile(userDetails.getUsername());
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

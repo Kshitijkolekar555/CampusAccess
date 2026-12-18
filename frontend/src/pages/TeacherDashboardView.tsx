@@ -53,6 +53,7 @@ export const TeacherDashboardView: React.FC = () => {
   const [inviteName, setInviteName] = useState('');
   const [inviteMobile, setInviteMobile] = useState('');
   const [inviteDate, setInviteDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [inviteDepartment, setInviteDepartment] = useState<string>('IT');
   const [invitePurpose, setInvitePurpose] = useState('');
   const [isSubmittingInvite, setIsSubmittingInvite] = useState(false);
 
@@ -173,7 +174,11 @@ export const TeacherDashboardView: React.FC = () => {
 
   // Approve mutation
   const approveMutation = useMutation({
-    mutationFn: (id: number) => visitorApi.approveToken(id),
+    mutationFn: (payload: { id: number; notes?: string; roomNumber?: string }) =>
+      visitorApi.approveToken(payload.id, {
+        notes: payload.notes,
+        roomNumber: payload.roomNumber,
+      }),
     onSuccess: (data) => {
       toast.success(`Entry approved for ${data?.name || 'Visitor'}! Gate notified.`);
       queryClient.invalidateQueries({ queryKey: ['teacher-pending-visitors'] });
@@ -187,7 +192,8 @@ export const TeacherDashboardView: React.FC = () => {
 
   // Reject mutation
   const rejectMutation = useMutation({
-    mutationFn: (id: number) => visitorApi.rejectToken(id),
+    mutationFn: (payload: { id: number; reason?: string }) =>
+      visitorApi.rejectToken(payload.id, { reason: payload.reason }),
     onSuccess: (data) => {
       toast.info(`Access denied for ${data?.name || 'Visitor'}. Security gate updated.`);
       queryClient.invalidateQueries({ queryKey: ['teacher-pending-visitors'] });
@@ -214,7 +220,7 @@ export const TeacherDashboardView: React.FC = () => {
         purpose: `[Pre-Approved Appointment] ${invitePurpose.trim()}`,
         hostName: user?.fullName || 'Faculty Host',
         hostType: 'FACULTY',
-        hostDepartment: 'IT',
+        hostDepartment: inviteDepartment,
         notes: `Pre-approved by Faculty @${user?.username} for ${inviteDate}`,
       });
       toast.success(`Appointment registered for ${inviteName}! Gate terminal can issue pass upon arrival.`);
@@ -545,9 +551,20 @@ export const TeacherDashboardView: React.FC = () => {
                     onClick={() => {
                       if (!clearanceModal.visitor) return;
                       if (clearanceModal.action === 'APPROVE') {
-                        approveMutation.mutate(clearanceModal.visitor.id);
+                        approveMutation.mutate({
+                          id: clearanceModal.visitor.id,
+                          notes: clearanceModal.notes.trim() || undefined,
+                          roomNumber: clearanceModal.roomNumber.trim() || undefined,
+                        });
                       } else {
-                        rejectMutation.mutate(clearanceModal.visitor.id);
+                        if (!clearanceModal.notes.trim()) {
+                          toast.error('Please enter a reason for denying visitor access');
+                          return;
+                        }
+                        rejectMutation.mutate({
+                          id: clearanceModal.visitor.id,
+                          reason: clearanceModal.notes.trim(),
+                        });
                       }
                     }}
                     disabled={approveMutation.isPending || rejectMutation.isPending}
@@ -618,6 +635,22 @@ export const TeacherDashboardView: React.FC = () => {
                     onChange={(e) => setInviteDate(e.target.value)}
                     className="w-full p-2 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:outline-none focus:border-blue-600 text-xs"
                   />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Host Department *</label>
+                  <select
+                    value={inviteDepartment}
+                    onChange={(e) => setInviteDepartment(e.target.value)}
+                    className="w-full p-2 bg-slate-50 border border-slate-300 rounded focus:bg-white focus:outline-none focus:border-blue-600 text-xs"
+                  >
+                    <option value="IT">Information Technology (IT)</option>
+                    <option value="CE">Computer Engineering (CE)</option>
+                    <option value="ENTC">E&TC</option>
+                    <option value="ECE">ECE</option>
+                    <option value="AIDS">AI & DS</option>
+                    <option value="ADMIN">Administration</option>
+                  </select>
                 </div>
 
                 <div>

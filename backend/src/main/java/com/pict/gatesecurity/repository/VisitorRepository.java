@@ -40,7 +40,7 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long>, JpaSpec
 
     long countByTimeOutBetweenAndGateId(OffsetDateTime start, OffsetDateTime end, Long gateId);
 
-    long countByTimeInBetweenAndHostDepartment(OffsetDateTime start, OffsetDateTime end, String department);
+    long countByTimeInBetweenAndHostDepartment(OffsetDateTime start, OffsetDateTime end, com.pict.gatesecurity.entity.enums.HostDepartment department);
 
     long countByIsBlacklistedMatchTrueAndTimeInBetween(OffsetDateTime start, OffsetDateTime end);
 
@@ -90,6 +90,9 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long>, JpaSpec
 
     @Query("SELECT COUNT(v) FROM Visitor v WHERE v.timeOut BETWEEN :start AND :end AND v.timeOut IS NOT NULL")
     long countCompletedBetween(@Param("start") OffsetDateTime start, @Param("end") OffsetDateTime end);
+
+    @Query("SELECT v FROM Visitor v WHERE v.faceId IS NULL AND (v.photoPath IS NOT NULL OR v.photoUrl IS NOT NULL) ORDER BY v.timeIn DESC")
+    List<Visitor> findRecentUnlinkedWithPhotos(org.springframework.data.domain.Pageable pageable);
 
     @Query("SELECT COUNT(DISTINCT v.mobile) FROM Visitor v WHERE v.timeOut IS NULL AND v.status NOT IN (com.pict.gatesecurity.entity.enums.PassStatus.AUTO_CLOSED_EOD, com.pict.gatesecurity.entity.enums.PassStatus.PENDING, com.pict.gatesecurity.entity.enums.PassStatus.REJECTED)")
     long countUniqueActiveInsideCampus();

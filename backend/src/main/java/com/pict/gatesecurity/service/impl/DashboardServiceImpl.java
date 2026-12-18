@@ -124,7 +124,7 @@ public class DashboardServiceImpl implements DashboardService {
         String guardName = guard.getUser() != null ? guard.getUser().getFullName() : "Guard #" + guard.getId();
         String guardCode = guard.getEmployeeCode() != null ? guard.getEmployeeCode() : "G-" + guard.getId();
 
-        OffsetDateTime now = OffsetDateTime.now();
+        OffsetDateTime now = OffsetDateTime.now(IST);
         OffsetDateTime dayStart = ReportSpecifications.toStartOfDay(now.toLocalDate());
         OffsetDateTime dayEnd = ReportSpecifications.toEndOfDay(now.toLocalDate());
 
@@ -139,12 +139,12 @@ public class DashboardServiceImpl implements DashboardService {
 
         if (gateId != null) {
             visitorsEnteredToday = visitorRepository.countByGateIdAndTimeInBetween(gateId, dayStart, dayEnd);
-            visitorsExitedToday = visitorRepository.countByTimeOutBetween(dayStart, dayEnd);
+            visitorsExitedToday = visitorRepository.countByTimeOutBetweenAndGateId(dayStart, dayEnd, gateId);
             vehiclesEnteredToday = vehicleLogRepository.countByEntryTimeBetweenAndGateId(dayStart, dayEnd, gateId);
-            vehiclesExitedToday = vehicleLogRepository.countByExitTimeBetween(dayStart, dayEnd);
+            vehiclesExitedToday = vehicleLogRepository.countByExitTimeBetweenAndGateId(dayStart, dayEnd, gateId);
             materialsProcessedToday = vendorVisitRepository.countByEntryTimeBetweenAndGateId(dayStart, dayEnd, gateId);
-            studentPassesProcessedToday = studentGatePassRepository.countByCreatedAtBetween(dayStart, dayEnd);
-            activeVisitorsInsideCampus = visitorRepository.countActiveInsideCampus();
+            studentPassesProcessedToday = studentGatePassRepository.countByGateIdAndCreatedAtBetween(gateId, dayStart, dayEnd);
+            activeVisitorsInsideCampus = visitorRepository.countByGateIdAndTimeOutIsNull(gateId);
             hostelVerifications = hostelOutpassRepository.countByGateIdAndCreatedAtBetween(gateId, dayStart, dayEnd);
         } else {
             visitorsEnteredToday = visitorRepository.countByTimeInBetween(dayStart, dayEnd);
@@ -189,7 +189,10 @@ public class DashboardServiceImpl implements DashboardService {
 
         List<ShiftLogResponse> recentLogs = new ArrayList<>();
         if (shiftId != null) {
-            Page<ShiftLog> logPage = shiftLogRepository.findByShiftId(shiftId, PageRequest.of(0, 10));
+            Page<ShiftLog> logPage = shiftLogRepository.findByShiftId(
+                    shiftId,
+                    PageRequest.of(0, 10, org.springframework.data.domain.Sort.by(
+                            org.springframework.data.domain.Sort.Direction.DESC, "timestamp")));
             for (ShiftLog log : logPage.getContent()) {
                 recentLogs.add(ShiftLogResponse.builder()
                         .id(log.getId())
@@ -396,17 +399,38 @@ public class DashboardServiceImpl implements DashboardService {
         OffsetDateTime dayStart = ReportSpecifications.toStartOfDay(now.toLocalDate());
         OffsetDateTime dayEnd = ReportSpecifications.toEndOfDay(now.toLocalDate());
 
-        long pending = hostelOutpassRepository.countByStatus(OutpassStatus.PENDING);
-        long approved = hostelOutpassRepository.countByStatus(OutpassStatus.APPROVED);
-        long rejected = hostelOutpassRepository.countByStatus(OutpassStatus.REJECTED);
-        long lateReturns = hostelOutpassRepository.findOverdueExitedOutpasses(now).size();
-        long activeOutpasses = hostelOutpassRepository.countByStatus(OutpassStatus.EXITED);
+        boolean filterByHostel = hostel != null && !hostel.isBlank() && !"all".equalsIgnoreCase(hostel.trim());
+        String cleanHostel = filterByHostel ? hostel.trim() : null;
 
-        long todaySubmitted = hostelOutpassRepository.countByCreatedAtBetween(dayStart, dayEnd);
-        long todayApproved = hostelOutpassRepository.countByStatusAndCreatedAtBetween(
-                OutpassStatus.APPROVED, dayStart, dayEnd);
-        long todayRejected = hostelOutpassRepository.countByStatusAndCreatedAtBetween(
-                OutpassStatus.REJECTED, dayStart, dayEnd);
+        long pending = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus(cleanHostel, OutpassStatus.PENDING)
+                : hostelOutpassRepository.countByStatus(OutpassStatus.PENDING);
+        long approved = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus(cleanHostel, OutpassStatus.APPROVED)
+                : hostelOutpassRepository.countByStatus(OutpassStatus.APPROVED);
+        long rejected = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus(cleanHostel, OutpassStatus.REJECTED)
+                : hostelOutpassRepository.countByStatus(OutpassStatus.REJECTED);
+        long lateReturns = filterByHostel
+                ? hostelOutpassRepository.findOverdueExitedOutpassesByHostel(cleanHostel, now).size()
+                : hostelOutpassRepository.findOverdueExitedOutpasses(now).size();
+        long activeOutpasses = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus(cleanHostel, OutpassStatus.EXITED)
+                : hostelOutpassRepository.countByStatus(OutpassStatus.EXITED);
+
+        long todaySubmitted = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndCreatedAtBetween(cleanHostel, dayStart, dayEnd)
+                : hostelOutpassRepository.countByCreatedAtBetween(dayStart, dayEnd);
+        long todayApproved = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatusAndCreatedAtBetween(
+                        cleanHostel, OutpassStatus.APPROVED, dayStart, dayEnd)
+                : hostelOutpassRepository.countByStatusAndCreatedAtBetween(
+                        OutpassStatus.APPROVED, dayStart, dayEnd);
+        long todayRejected = filterByHostel
+                ? hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatusAndCreatedAtBetween(
+                        cleanHostel, OutpassStatus.REJECTED, dayStart, dayEnd)
+                : hostelOutpassRepository.countByStatusAndCreatedAtBetween(
+                        OutpassStatus.REJECTED, dayStart, dayEnd);
 
         return WardenDashboardResponse.builder()
                 .pendingOutpassRequests(pending)
@@ -421,7 +445,7 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    @Cacheable(value = CacheConfig.CACHE_DAILY_TRENDS, key = "#fromDate.toString() + '_' + #toDate.toString()")
+    @Cacheable(value = CacheConfig.CACHE_DAILY_TRENDS, key = "(#fromDate != null ? #fromDate.toString() : 'default') + '_' + (#toDate != null ? #toDate.toString() : 'default')")
     public DailyTrendResponse getDailyTrends(LocalDate fromDate, LocalDate toDate) {
         LocalDate from = fromDate != null ? fromDate : LocalDate.now().minusDays(30);
         LocalDate to = toDate != null ? toDate : LocalDate.now();
@@ -467,7 +491,7 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    @Cacheable(value = CacheConfig.CACHE_WEEKLY_TRENDS, key = "#fromDate.toString() + '_' + #toDate.toString()")
+    @Cacheable(value = CacheConfig.CACHE_WEEKLY_TRENDS, key = "(#fromDate != null ? #fromDate.toString() : 'default') + '_' + (#toDate != null ? #toDate.toString() : 'default')")
     public List<TrendPoint> getWeeklyTrends(LocalDate fromDate, LocalDate toDate) {
         LocalDate from = fromDate != null ? fromDate : LocalDate.now().minusWeeks(12);
         LocalDate to = toDate != null ? toDate : LocalDate.now();
@@ -499,7 +523,7 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    @Cacheable(value = CacheConfig.CACHE_MONTHLY_TRENDS, key = "#fromDate.toString() + '_' + #toDate.toString()")
+    @Cacheable(value = CacheConfig.CACHE_MONTHLY_TRENDS, key = "(#fromDate != null ? #fromDate.toString() : 'default') + '_' + (#toDate != null ? #toDate.toString() : 'default')")
     public List<TrendPoint> getMonthlyTrends(LocalDate fromDate, LocalDate toDate) {
         LocalDate from = fromDate != null ? fromDate : LocalDate.now().minusMonths(12);
         LocalDate to = toDate != null ? toDate : LocalDate.now();
@@ -533,7 +557,7 @@ public class DashboardServiceImpl implements DashboardService {
 
         List<DepartmentTrendPoint> result = new ArrayList<>();
         for (HostDepartment dept : HostDepartment.values()) {
-            long visitorCount = visitorRepository.countByTimeInBetweenAndHostDepartment(start, end, dept.name());
+            long visitorCount = visitorRepository.countByTimeInBetweenAndHostDepartment(start, end, dept);
             long gatePassCount = studentGatePassRepository.countByStudentDepartmentAndCreatedAtBetween(
                     dept.name(), start, end);
             result.add(DepartmentTrendPoint.builder()

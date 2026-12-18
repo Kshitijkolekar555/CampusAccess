@@ -24,7 +24,7 @@ public class StudentGatePassRequest {
     private String studentName;
 
     @NotBlank(message = "Student PRN is required")
-    @jakarta.validation.constraints.Pattern(regexp = "^[A-Z0-9]{8,20}$", message = "Student PRN must be 8 to 20 alphanumeric characters")
+    @jakarta.validation.constraints.Pattern(regexp = "^[A-Za-z0-9\\-]{6,20}$", message = "Student PRN must be 6 to 20 alphanumeric characters")
     private String studentPrn;
 
     @jakarta.validation.constraints.Pattern(regexp = "^([6-9][0-9]{9})?$", message = "Student mobile must be a valid 10-digit Indian mobile number")

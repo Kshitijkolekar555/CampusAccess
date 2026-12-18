@@ -202,7 +202,7 @@ class AnalyticsServiceImplTest {
         LocalDate fromDate = LocalDate.now().minusMonths(1);
         LocalDate toDate = LocalDate.now();
 
-        when(visitorRepository.countByTimeInBetweenAndHostDepartment(any(), any(), anyString())).thenReturn(5L);
+        when(visitorRepository.countByTimeInBetweenAndHostDepartment(any(), any(), any(com.pict.gatesecurity.entity.enums.HostDepartment.class))).thenReturn(5L);
 
         List<DepartmentVisitorResponse> result = analyticsService.getDepartmentWiseVisitors(fromDate, toDate);
 

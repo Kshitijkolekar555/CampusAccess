@@ -169,4 +169,93 @@ class VisitorServiceImplTest {
         assertNotNull(response.getQuality());
         assertFalse((Boolean) response.getQuality().get("suitable"));
     }
+
+    @Test
+    void registerVisitorWithPhoto_guardOperator_setsApprovedImmediately() {
+        VisitorCheckInRequest req = VisitorCheckInRequest.builder()
+                .name("Ramesh Patil")
+                .mobile("9876543210")
+                .purpose("Admission inquiry")
+                .hostName("Dr. A. K. Joshi")
+                .hostType(HostType.FACULTY)
+                .hostDepartment(HostDepartment.CE)
+                .gateId(1L)
+                .build();
+
+        when(visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc("9876543210"))
+                .thenReturn(Optional.empty());
+        when(gateRepository.findById(1L)).thenReturn(Optional.of(testGate));
+        when(userRepository.findByUsername("guard1")).thenReturn(Optional.of(testUser));
+        when(watchlistRepository.findMatchingEntries(anyString(), anyString())).thenReturn(Collections.emptyList());
+        when(visitorRepository.save(any(Visitor.class))).thenAnswer(inv -> {
+            Visitor v = inv.getArgument(0);
+            v.setId(200L);
+            return v;
+        });
+        when(visitorMapper.toResponse(any(Visitor.class))).thenAnswer(inv -> {
+            Visitor v = inv.getArgument(0);
+            return VisitorResponse.builder().id(v.getId()).status(v.getStatus()).build();
+        });
+
+        VisitorResponse resp = visitorService.registerVisitorWithPhoto(null, req, "guard1");
+        assertEquals(com.pict.gatesecurity.entity.enums.PassStatus.APPROVED, resp.getStatus());
+    }
+
+    @Test
+    void registerVisitorWithPhoto_publicPortal_setsPendingAndUsesSystemUser() {
+        VisitorCheckInRequest req = VisitorCheckInRequest.builder()
+                .name("Ramesh Patil")
+                .mobile("9876543210")
+                .purpose("Admission inquiry")
+                .hostName("Dr. A. K. Joshi")
+                .hostType(HostType.FACULTY)
+                .hostDepartment(HostDepartment.CE)
+                .gateId(1L)
+                .build();
+        User portalUser = User.builder().id(99L).username("visitor_portal").role(UserRole.VISITOR).active(false).build();
+
+        when(visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc("9876543210"))
+                .thenReturn(Optional.empty());
+        when(gateRepository.findById(1L)).thenReturn(Optional.of(testGate));
+        when(userRepository.findByUsername("visitor_portal")).thenReturn(Optional.of(portalUser));
+        when(watchlistRepository.findMatchingEntries(anyString(), anyString())).thenReturn(Collections.emptyList());
+        when(visitorRepository.save(any(Visitor.class))).thenAnswer(inv -> {
+            Visitor v = inv.getArgument(0);
+            v.setId(201L);
+            assertEquals("visitor_portal", v.getCreatedBy().getUsername());
+            return v;
+        });
+        when(visitorMapper.toResponse(any(Visitor.class))).thenAnswer(inv -> {
+            Visitor v = inv.getArgument(0);
+            return VisitorResponse.builder().id(v.getId()).status(v.getStatus()).build();
+        });
+
+        VisitorResponse resp = visitorService.registerVisitorWithPhoto(null, req, "visitor_portal");
+        assertEquals(com.pict.gatesecurity.entity.enums.PassStatus.PENDING, resp.getStatus());
+        verify(userRepository, never()).findFirstByOrderByIdAsc();
+    }
+
+    @Test
+    void checkOut_signedQrPayload_succeedsAndRejectsTampered() {
+        com.pict.gatesecurity.util.QrCodeGenerator qrGen = new com.pict.gatesecurity.util.QrCodeGenerator();
+        String validQr = qrGen.signVisitorQrPayload(100L, "9876543210", "PICT-PASS-000100");
+
+        when(visitorRepository.findById(100L)).thenReturn(Optional.of(testVisitor));
+        when(userRepository.findByUsername("guard1")).thenReturn(Optional.of(testUser));
+        when(visitorRepository.save(any(Visitor.class))).thenReturn(testVisitor);
+        when(visitorMapper.toResponse(any(Visitor.class))).thenReturn(VisitorResponse.builder().id(100L).build());
+
+        VisitorResponse res = visitorService.checkOut(
+                com.pict.gatesecurity.dto.visitor.VisitorCheckOutRequest.builder().passCode(validQr).build(),
+                "guard1"
+        );
+        assertNotNull(res);
+        assertEquals(100L, res.getId());
+
+        String tamperedQr = validQr.substring(0, validQr.length() - 2) + "XX";
+        assertThrows(BadRequestException.class, () -> visitorService.checkOut(
+                com.pict.gatesecurity.dto.visitor.VisitorCheckOutRequest.builder().passCode(tamperedQr).build(),
+                "guard1"
+        ));
+    }
 }

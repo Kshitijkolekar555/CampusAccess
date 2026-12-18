@@ -75,11 +75,29 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
         return FacultyVerifyResponse.builder()
                 .eligible(true)
                 .empNo(authorized.getEmpNo())
-                .fullName(authorized.getFullName())
+                .fullName(maskName(authorized.getFullName()))
                 .department(authorized.getDepartment())
                 .staffType(authorized.getStaffType())
-                .message("Authorized faculty record verified. Eligible for account registration.")
+                .message("Authorized faculty record verified. Complete registration with your matching full name.")
                 .build();
+    }
+
+    private String maskName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            return null;
+        }
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            String part = parts[i];
+            if (part.length() <= 1) {
+                sb.append("*");
+            } else {
+                sb.append(part.charAt(0)).append("*".repeat(Math.min(part.length() - 1, 5)));
+            }
+            if (i < parts.length - 1) sb.append(" ");
+        }
+        return sb.toString();
     }
 
     @Override
@@ -103,14 +121,11 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
         }
         String cleanReqName = request.getFullName().trim().toLowerCase().replaceAll("\\s+", " ");
         String cleanAuthName = authorized.getFullName().trim().toLowerCase().replaceAll("\\s+", " ");
-        // Allow matching if exact match or all tokens of one name exist in the other
         Set<String> reqTokens = new HashSet<>(Arrays.asList(cleanReqName.split(" ")));
         Set<String> authTokens = new HashSet<>(Arrays.asList(cleanAuthName.split(" ")));
-        boolean namesMatch = cleanReqName.equals(cleanAuthName) ||
-                cleanReqName.contains(cleanAuthName) ||
-                cleanAuthName.contains(cleanReqName) ||
-                reqTokens.containsAll(authTokens) ||
-                authTokens.containsAll(reqTokens);
+        boolean namesMatch = !cleanReqName.isEmpty() && (
+                cleanReqName.equals(cleanAuthName) ||
+                reqTokens.equals(authTokens));
 
         if (!namesMatch) {
             throw new BadRequestException("The entered full name does not match the authorized institutional record for Faculty ID " + cleanEmpNo);
@@ -122,7 +137,11 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
             throw new DuplicateResourceException("An account already exists for Faculty ID '" + authorized.getEmpNo() + "'");
         }
 
-        String cleanEmail = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : authorized.getEmpNo().toLowerCase() + "@pict.edu";
+        String cleanEmail = (request.getEmail() != null && !request.getEmail().isBlank())
+                ? request.getEmail().trim().toLowerCase()
+                : ((authorized.getEmail() != null && !authorized.getEmail().isBlank())
+                        ? authorized.getEmail().trim().toLowerCase()
+                        : authorized.getEmpNo().toLowerCase() + "@pict.edu");
         if (userRepository.existsByEmail(cleanEmail)) {
             throw new DuplicateResourceException("Email '" + cleanEmail + "' is already registered to another account");
         }

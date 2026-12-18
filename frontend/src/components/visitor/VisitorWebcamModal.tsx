@@ -364,6 +364,8 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
       // Announce outcome — but never claim more certainty than the backend provides
       if (result.matched && result.visitorName) {
         toast.success(`Potential match: ${result.visitorName}. Review the details below before confirming.`);
+      } else if (result.serviceUnavailable) {
+        toast.error(result.message || 'Face recognition microservice is unavailable. Proceed with manual visitor check-in.');
       } else if (result.isAmbiguous) {
         toast.warning(result.message || 'Multiple similar facial records found. Manual verification required.');
       } else if (result.numFaces === 0) {
@@ -377,7 +379,7 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
       const isOffline = err?.code === 'ERR_NETWORK' || err?.response?.status >= 500;
 
       if (isOffline) {
-        toast.error('Face recognition service is unreachable. Proceed with manual visitor check-in.');
+        toast.error('Backend server is unreachable. Start the backend API on port 8081 or proceed with manual visitor check-in.');
       } else {
         toast.error(serverMsg ? `Recognition error: ${serverMsg}` : 'Face recognition failed. Proceed with manual check-in.');
       }

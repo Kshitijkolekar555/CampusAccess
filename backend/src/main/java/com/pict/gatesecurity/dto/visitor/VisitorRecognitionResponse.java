@@ -36,5 +36,6 @@ public class VisitorRecognitionResponse {
     private Boolean isAmbiguous;
     private String message;
     private String matchType;
+    private Boolean serviceUnavailable;
     private Map<String, Object> quality;
 }

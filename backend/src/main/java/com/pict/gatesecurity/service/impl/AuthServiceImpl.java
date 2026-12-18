@@ -57,6 +57,9 @@ public class AuthServiceImpl implements AuthService {
     private final com.pict.gatesecurity.repository.StudentProfileRepository studentProfileRepository;
     private final com.pict.gatesecurity.repository.AuthorizedStudentRepository authorizedStudentRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pict.gatesecurity.repository.AuthorizedFacultyRepository authorizedFacultyRepository;
+
     @Value("${app.jwt.refresh-token-expiry-ms}")
     private long refreshTokenExpiryMs;
 
@@ -75,6 +78,27 @@ public class AuthServiceImpl implements AuthService {
             );
         } catch (BadCredentialsException e) {
             log.warn("Login failed for user {}: bad credentials", request.getUsername());
+            boolean userAccountExists = userRepository.findFirstByUsernameIgnoreCase(cleanUsername).isPresent()
+                    || userRepository.findFirstByEmailIgnoreCase(cleanUsername).isPresent()
+                    || studentProfileRepository.findFirstByPrnIgnoreCase(cleanUsername).isPresent();
+            if (!userAccountExists && !cleanUsername.isEmpty()) {
+                if (authorizedFacultyRepository != null) {
+                    var authFacultyOpt = authorizedFacultyRepository.findFirstByEmpNoIgnoreCase(cleanUsername)
+                            .or(() -> authorizedFacultyRepository.findFirstByEmailIgnoreCase(cleanUsername));
+                    if (authFacultyOpt.isPresent()) {
+                        var af = authFacultyOpt.get();
+                        throw new BadCredentialsException(
+                                "Faculty account '" + af.getEmpNo() + "' is authorized, but not activated yet. Please click 'Create an account' using Employee ID '" + af.getEmpNo() + "' to register and set a password.");
+                    }
+                }
+                var authStudentOpt = authorizedStudentRepository.findAuthorizedByIdentifier(cleanUsername)
+                        .or(() -> authorizedStudentRepository.findFirstByEmailIgnoreCase(cleanUsername));
+                if (authStudentOpt.isPresent()) {
+                    var as = authStudentOpt.get();
+                    throw new BadCredentialsException(
+                            "Student account '" + as.getStudentId() + "' is authorized, but not activated yet. Please click 'Create an account' using Student ID '" + as.getStudentId() + "' to register and set a password.");
+                }
+            }
             throw new BadCredentialsException("Invalid username or password");
         }
 
@@ -101,7 +125,8 @@ public class AuthServiceImpl implements AuthService {
                 || role == UserRole.HOSTEL_WARDEN
                 || role == UserRole.ADMIN
                 || role == UserRole.FACULTY
-                || role == UserRole.STAFF;
+                || role == UserRole.STAFF
+                || role == UserRole.HOD;
 
         if (!isAllowedRole) {
             log.warn("Blocked login attempt for unsupported role: {} (user={})", role, user.getUsername());
@@ -114,7 +139,8 @@ public class AuthServiceImpl implements AuthService {
                     || (user.getRole().name().contains("GUARD") && expRole.contains("GUARD"))
                     || (user.getRole() == UserRole.HOSTEL_WARDEN && (expRole.contains("WARDEN") || expRole.equalsIgnoreCase("HOSTEL_WARDEN")))
                     || (user.getRole() == UserRole.ADMIN && expRole.equalsIgnoreCase("ADMIN"))
-                    || ((user.getRole() == UserRole.FACULTY || user.getRole() == UserRole.STAFF) && (expRole.equalsIgnoreCase("FACULTY") || expRole.equalsIgnoreCase("STAFF")));
+                    || ((user.getRole() == UserRole.FACULTY || user.getRole() == UserRole.STAFF || user.getRole() == UserRole.HOD)
+                            && (expRole.equalsIgnoreCase("FACULTY") || expRole.equalsIgnoreCase("STAFF") || expRole.equalsIgnoreCase("HOD")));
             if (!roleMatches) {
                 throw new BadRequestException("Role Mismatch: Account '" + user.getUsername() + "' is registered as " + user.getRole().name() + ", not " + request.getExpectedRole());
             }
@@ -299,8 +325,8 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public UserResponse register(UserCreateRequest request) {
         UserRole regRole = request.getRole();
-        if (regRole != UserRole.STUDENT && regRole != UserRole.GUARD && regRole != UserRole.SECURITY_GUARD) {
-            throw new BadRequestException("Registration is restricted to Student and Guard accounts only. Admin, Faculty, and Warden registration is not permitted.");
+        if (regRole != UserRole.STUDENT) {
+            throw new BadRequestException("Public registration is restricted to Student accounts only. Guard, Admin, Faculty, and Warden accounts must be provisioned by an Administrator.");
         }
 
         com.pict.gatesecurity.entity.AuthorizedStudent authorizedStudent = null;
@@ -322,11 +348,9 @@ public class AuthServiceImpl implements AuthService {
             String cleanAuthName = authorizedStudent.getFullName().trim().toLowerCase().replaceAll("\\s+", " ");
             Set<String> reqTokens = new HashSet<>(Arrays.asList(cleanReqName.split(" ")));
             Set<String> authTokens = new HashSet<>(Arrays.asList(cleanAuthName.split(" ")));
-            boolean namesMatch = cleanReqName.equals(cleanAuthName) ||
-                    cleanReqName.contains(cleanAuthName) ||
-                    cleanAuthName.contains(cleanReqName) ||
-                    reqTokens.containsAll(authTokens) ||
-                    authTokens.containsAll(reqTokens);
+            boolean namesMatch = !cleanReqName.isEmpty() && (
+                    cleanReqName.equals(cleanAuthName) ||
+                    reqTokens.equals(authTokens));
 
             if (!namesMatch) {
                 throw new BadRequestException("The entered full name does not match the authorized institutional record for Student ID " + studentPrn);
@@ -430,6 +454,25 @@ public class AuthServiceImpl implements AuthService {
                 });
 
         if (studentUser == null) {
+            var authStudent = authorizedStudentRepository.findAuthorizedByIdentifier(searchKey).orElse(null);
+            if (authStudent != null) {
+                String branchYear = authStudent.getDepartment();
+                if (authStudent.getAcademicYear() != null) {
+                    branchYear = authStudent.getAcademicYear() + " " + (branchYear != null ? branchYear : "");
+                }
+                if (authStudent.getClassName() != null && !authStudent.getClassName().isBlank()) {
+                    branchYear = (branchYear != null ? branchYear : "") + " (" + authStudent.getClassName() + ")";
+                }
+                return StudentAuthDto.builder()
+                        .accessToken(null)
+                        .refreshToken(null)
+                        .prn(authStudent.getStudentId())
+                        .studentName(authStudent.getFullName())
+                        .branchYear(branchYear)
+                        .mobileNumber(authStudent.getMobile())
+                        .active(true)
+                        .build();
+            }
             throw new ResourceNotFoundException("Invalid PRN: Student not found in college directory");
         }
 

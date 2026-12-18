@@ -317,4 +317,50 @@ class ExportServiceImplTest {
         ) + nl;
         assertEquals(expected, stringWriter.toString());
     }
+
+    @Test
+    void exportExcel_shouldNeutralizeFormulaInjectionAndPreserveNormalValues() throws Exception {
+        jakarta.servlet.ServletOutputStream sos = new jakarta.servlet.ServletOutputStream() {
+            @Override
+            public boolean isReady() {
+                return true;
+            }
+
+            @Override
+            public void setWriteListener(jakarta.servlet.WriteListener writeListener) {
+            }
+
+            @Override
+            public void write(int b) {
+                outputStream.write(b);
+            }
+        };
+        when(response.getOutputStream()).thenReturn(sos);
+
+        ExportData data = ExportData.builder()
+                .title("Test Excel Export")
+                .headers(List.of("Name", "Formula", "AtTrigger", "Normal"))
+                .rows(List.of(
+                        List.of("=1+1", "+cmd|' /C calc'!A0", "@SUM(1,2)", "John Doe"),
+                        List.of("-2+3", " =HYPERLINK(\"http://x\")", "\t=1+1", "9876543210")
+                ))
+                .build();
+
+        exportService.exportExcel(data, response, "test_excel");
+
+        try (var workbook = org.apache.poi.ss.usermodel.WorkbookFactory.create(
+                new java.io.ByteArrayInputStream(outputStream.toByteArray()))) {
+            var sheet = workbook.getSheetAt(0);
+            var row1 = sheet.getRow(3);
+            var row2 = sheet.getRow(4);
+            assertEquals("'=1+1", row1.getCell(0).getStringCellValue());
+            assertEquals("'+cmd|' /C calc'!A0", row1.getCell(1).getStringCellValue());
+            assertEquals("'@SUM(1,2)", row1.getCell(2).getStringCellValue());
+            assertEquals("John Doe", row1.getCell(3).getStringCellValue());
+            assertEquals("'-2+3", row2.getCell(0).getStringCellValue());
+            assertEquals("' =HYPERLINK(\"http://x\")", row2.getCell(1).getStringCellValue());
+            assertEquals("'\t=1+1", row2.getCell(2).getStringCellValue());
+            assertEquals("9876543210", row2.getCell(3).getStringCellValue());
+        }
+    }
 }

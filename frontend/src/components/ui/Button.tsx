@@ -36,11 +36,11 @@ export const Button: React.FC<ButtonProps> = ({
     success:   'bg-emerald-700 text-white hover:bg-emerald-800 focus-visible:outline-emerald-600',
   };
 
-  // 2px radius — restrained, not pill-shaped
+  // 2px radius — restrained, not pill-shaped; comfortable touch targets on mobile
   const sizes: Record<string, string> = {
-    sm: 'px-3 py-1.5 text-xs gap-1.5 rounded-[2px]',
-    md: 'px-4 py-2 text-sm gap-2 rounded-[2px]',
-    lg: 'px-5 py-2.5 text-sm gap-2 rounded-[2px]',
+    sm: 'px-3 py-1.5 min-h-[38px] sm:min-h-[32px] text-xs gap-1.5 rounded-[2px]',
+    md: 'px-4 py-2 min-h-[44px] sm:min-h-[38px] text-sm gap-2 rounded-[2px]',
+    lg: 'px-5 py-2.5 min-h-[48px] sm:min-h-[42px] text-sm gap-2 rounded-[2px]',
   };
 
   return (

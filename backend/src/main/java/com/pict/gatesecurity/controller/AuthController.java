@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -68,7 +69,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    @Operation(summary = "Self Registration", description = "Registers a new user account (VISITOR role only)")
+    @Operation(summary = "Self Registration", description = "Registers a new student user account (STUDENT role only)")
     public ResponseEntity<ApiResponse<UserResponse>> register(@Valid @RequestBody UserCreateRequest request) {
         UserResponse response = authService.register(request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -76,7 +77,8 @@ public class AuthController {
     }
 
     @PostMapping("/verify-prn")
-    @Operation(summary = "Verify Student PRN", description = "Validates student PRN number, fetches student details, and returns authentication tokens")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'HOSTEL_WARDEN')")
+    @Operation(summary = "Verify Student PRN", description = "Validates student PRN number and fetches student directory details for authorized campus personnel")
     public ResponseEntity<ApiResponse<com.pict.gatesecurity.dto.auth.StudentAuthDto>> verifyPrn(
             @RequestParam String prn) {
         com.pict.gatesecurity.dto.auth.StudentAuthDto response = authService.verifyPrn(prn);

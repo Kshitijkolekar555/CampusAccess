@@ -109,12 +109,14 @@ export const FacultyPortal: React.FC = () => {
   const [regEmail, setRegEmail]       = useState('');
   const [regPhone, setRegPhone]       = useState('');
   const [regPwd, setRegPwd]           = useState('');
+  const [verifyHint, setVerifyHint]   = useState<string | null>(null);
+  const [activationNotice, setActivationNotice] = useState<string | null>(null);
 
   const { setAuth, isAuthenticated, user } = useAuthStore();
 
   // If already authenticated as faculty/staff, navigate to dashboard
   useEffect(() => {
-    if (isAuthenticated && (user?.role === 'FACULTY' || user?.role === 'STAFF')) {
+    if (isAuthenticated && (user?.role === 'FACULTY' || user?.role === 'STAFF' || user?.role === 'HOD')) {
       navigate('/dashboard', { replace: true });
     }
   }, [isAuthenticated, user, navigate]);
@@ -128,6 +130,7 @@ export const FacultyPortal: React.FC = () => {
       return;
     }
     setLoading(true);
+    setActivationNotice(null);
     try {
       const data = await authApi.login({
         username: u,
@@ -135,7 +138,7 @@ export const FacultyPortal: React.FC = () => {
         expectedRole: 'FACULTY',
       });
       const role = data.user?.role;
-      if (role !== 'FACULTY' && role !== 'STAFF' && role !== 'ADMIN') {
+      if (role !== 'FACULTY' && role !== 'STAFF' && role !== 'HOD' && role !== 'ADMIN') {
         toast.error(`This account does not have faculty access (role: ${role}).`);
         return;
       }
@@ -143,9 +146,32 @@ export const FacultyPortal: React.FC = () => {
       toast.success(`Welcome back, ${data.user.fullName}!`);
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || 'Login failed. Check your credentials.');
+      const msg = err.response?.data?.message || err.message || 'Login failed. Check your credentials.';
+      if (typeof msg === 'string' && msg.toLowerCase().includes('not activated yet')) {
+        setActivationNotice(msg);
+      }
+      toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyEmpNoOnBlur = async () => {
+    const id = regEmpNo.trim();
+    if (!id) {
+      setVerifyHint(null);
+      return;
+    }
+    try {
+      const info = await facultyApi.verifyEmpNo(id);
+      if (info?.eligible) {
+        setVerifyHint(
+          `Verified institutional record (${info.fullName || id}${info.department ? ` · ${info.department}` : ''}). Enter your matching full name.`
+        );
+      }
+    } catch (err: any) {
+      const msg = err.response?.data?.message;
+      if (msg) setVerifyHint(msg);
     }
   };
 
@@ -494,7 +520,17 @@ export const FacultyPortal: React.FC = () => {
                   Back
                 </button>
                 <button type="submit" className="submit-btn" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? 'Sending…' : 'Send reset link'}
+                  {loading ? 'Sending…' : 'Send reset token'}
+                </button>
+              </div>
+              <div style={{ marginTop: 14, textAlign: 'center', fontSize: 12.5, color: C.mute }}>
+                Already have a reset token?{' '}
+                <button
+                  type="button"
+                  onClick={() => navigate('/reset-password')}
+                  style={{ background: 'none', border: 'none', color: C.accent, fontWeight: 600, cursor: 'pointer', padding: 0, textDecoration: 'underline', fontFamily: 'inherit' }}
+                >
+                  Enter reset token
                 </button>
               </div>
             </form>
@@ -545,6 +581,24 @@ export const FacultyPortal: React.FC = () => {
                 {!loading && <ArrowRight size={14} className="arrow" />}
               </button>
 
+              {activationNotice && (
+                <div style={{ marginTop: 14, padding: '10px 12px', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 3, fontSize: 12, color: '#78350f' }}>
+                  <p style={{ margin: '0 0 6px' }}>{activationNotice}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const match = activationNotice.match(/'([^']+)'/);
+                      if (match?.[1]) setRegEmpNo(match[1]);
+                      setActivationNotice(null);
+                      setMode('SIGNUP');
+                    }}
+                    style={{ background: 'none', border: 'none', padding: 0, color: C.accent, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                  >
+                    Switch to Create an account →
+                  </button>
+                </div>
+              )}
+
               <div style={{ marginTop: 22, textAlign: 'center', fontSize: 13, color: C.mute }}>
                 Don't have an account?{' '}
                 <button
@@ -573,11 +627,20 @@ export const FacultyPortal: React.FC = () => {
               <UInput
                 label="Employee ID / Faculty Username"
                 value={regEmpNo}
-                onChange={setRegEmpNo}
+                onChange={(v) => {
+                  setRegEmpNo(v);
+                  setVerifyHint(null);
+                }}
+                onBlur={handleVerifyEmpNoOnBlur}
                 placeholder="e.g. 510 or 376"
                 icon={<Briefcase size={15} />}
                 required
               />
+              {verifyHint && (
+                <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 11.5, color: C.accent, margin: '-12px 0 16px', lineHeight: 1.4 }}>
+                  {verifyHint}
+                </p>
+              )}
               <UInput
                 label="Full Name"
                 value={regFullName}

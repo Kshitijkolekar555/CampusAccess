@@ -245,6 +245,57 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void register_shouldRejectGuardAndAdminRoles() {
+        UserCreateRequest guardRequest = new UserCreateRequest("rogueguard", "password123", UserRole.GUARD, "Rogue Guard", null, null);
+        UserCreateRequest secGuardRequest = new UserCreateRequest("rogueguard2", "password123", UserRole.SECURITY_GUARD, "Rogue Guard", null, null);
+        UserCreateRequest adminRequest = new UserCreateRequest("rogueadmin", "password123", UserRole.ADMIN, "Rogue Admin", null, null);
+
+        assertThrows(BadRequestException.class, () -> authService.register(guardRequest));
+        assertThrows(BadRequestException.class, () -> authService.register(secGuardRequest));
+        assertThrows(BadRequestException.class, () -> authService.register(adminRequest));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+    }
+
+    @Test
+    void register_shouldRejectPartialNameSubstringBypass() {
+        UserCreateRequest request = new UserCreateRequest("newuser2", "password123", UserRole.STUDENT, "User", null, null);
+        when(authorizedStudentRepository.findAuthorizedByIdentifier("NEWUSER2"))
+                .thenReturn(Optional.of(com.pict.gatesecurity.entity.AuthorizedStudent.builder()
+                        .studentId("NEWUSER2")
+                        .fullName("New Student User")
+                        .build()));
+
+        assertThrows(BadRequestException.class, () -> authService.register(request));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+    }
+
+    @Test
+    void register_shouldAllowReorderedFullNameTokens() {
+        UserCreateRequest request = new UserCreateRequest("newuser3", "password123", UserRole.STUDENT, "User New", null, "new3@example.com");
+        when(authorizedStudentRepository.findAuthorizedByIdentifier("NEWUSER3"))
+                .thenReturn(Optional.of(com.pict.gatesecurity.entity.AuthorizedStudent.builder()
+                        .studentId("NEWUSER3")
+                        .fullName("New User")
+                        .build()));
+        when(passwordEncoder.encode("password123")).thenReturn("encoded");
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> {
+            User u = invocation.getArgument(0);
+            return User.builder()
+                    .id(3L)
+                    .username(u.getUsername())
+                    .passwordHash(u.getPasswordHash())
+                    .role(u.getRole())
+                    .fullName(u.getFullName())
+                    .active(true)
+                    .build();
+        });
+        when(userMapper.toResponse(any(User.class))).thenReturn(testUserResponse);
+
+        UserResponse response = authService.register(request);
+        assertNotNull(response);
+    }
+
+    @Test
     void forgotPassword_shouldGenerateToken() {
         ForgotPasswordRequest request = new ForgotPasswordRequest("testuser");
         when(userRepository.findByUsername("testuser")).thenReturn(Optional.of(testUser));
@@ -344,5 +395,30 @@ class AuthServiceImplTest {
 
         verify(tokenBlacklist).blacklist("access_token_123");
         verify(refreshTokenRepository).deleteByUserId(1L);
+    }
+
+    @Test
+    void login_unactivatedAuthorizedStudentByEmail_shouldReturnHelpfulActivationMessage() {
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new BadCredentialsException("Bad credentials"));
+        when(userRepository.findFirstByUsernameIgnoreCase("student@pict.edu")).thenReturn(Optional.empty());
+        when(userRepository.findFirstByEmailIgnoreCase("student@pict.edu")).thenReturn(Optional.empty());
+        when(studentProfileRepository.findFirstByPrnIgnoreCase("student@pict.edu")).thenReturn(Optional.empty());
+        when(authorizedStudentRepository.findAuthorizedByIdentifier("student@pict.edu")).thenReturn(Optional.empty());
+
+        var authStudent = com.pict.gatesecurity.entity.AuthorizedStudent.builder()
+                .studentId("F24ET123")
+                .fullName("Test Student")
+                .email("student@pict.edu")
+                .build();
+        when(authorizedStudentRepository.findFirstByEmailIgnoreCase("student@pict.edu"))
+                .thenReturn(Optional.of(authStudent));
+
+        BadCredentialsException ex = assertThrows(
+                BadCredentialsException.class,
+                () -> authService.login(new LoginRequest("student@pict.edu", "pass", "STUDENT"))
+        );
+        assertTrue(ex.getMessage().contains("not activated yet"));
+        assertTrue(ex.getMessage().contains("F24ET123"));
     }
 }

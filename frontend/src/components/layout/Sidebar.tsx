@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import { authApi } from '../../api/auth';
 import { UserRole } from '../../types';
 import {
   LayoutDashboard, Users, Car, Truck, GraduationCap, Home,
@@ -17,16 +18,21 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { title: 'Dashboard',        path: '/dashboard',       icon: <LayoutDashboard className="w-3.5 h-3.5" />, category: 'overview' },
-  { title: 'Teacher Panel',    path: '/teacher',         icon: <UserCheck className="w-3.5 h-3.5" />,       roles: ['FACULTY', 'STAFF', 'ADMIN'], category: 'overview' },
-  { title: 'Faculty Out-Pass', path: '/faculty/dashboard', icon: <Ticket className="w-3.5 h-3.5" />,         roles: ['FACULTY', 'STAFF'], category: 'gate' },
-  { title: 'Visitors',         path: '/visitors',        icon: <Users className="w-3.5 h-3.5" />,          roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD'], category: 'gate' },
-  { title: 'Student Passes',   path: '/student-passes',  icon: <GraduationCap className="w-3.5 h-3.5" />,  roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','STUDENT','HOSTEL_WARDEN','ADMIN'], category: 'gate' },
-  { title: 'Campus Outpasses', path: '/outpasses',       icon: <Home className="w-3.5 h-3.5" />,           roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','STUDENT','HOSTEL_WARDEN','ADMIN'], category: 'gate' },
-  { title: 'Faculty Outpasses', path: '/faculty-outpasses', icon: <Briefcase className="w-3.5 h-3.5" />,   roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
-  { title: 'Vehicles',         path: '/vehicles',        icon: <Car className="w-3.5 h-3.5" />,            roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD'], category: 'gate' },
-  { title: 'Vendors',          path: '/vendors',         icon: <Truck className="w-3.5 h-3.5" />,          roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD'], category: 'gate' },
-  { title: 'Profile',          path: '/profile',         icon: <UserIcon className="w-3.5 h-3.5" />,       category: 'admin' },
+  { title: 'Dashboard',         path: '/dashboard',         icon: <LayoutDashboard className="w-3.5 h-3.5" />, category: 'overview' },
+  { title: 'Teacher Panel',     path: '/teacher',           icon: <UserCheck className="w-3.5 h-3.5" />,       roles: ['FACULTY', 'STAFF', 'HOD', 'ADMIN'], category: 'overview' },
+  { title: 'Faculty Out-Pass',  path: '/faculty/dashboard', icon: <Ticket className="w-3.5 h-3.5" />,          roles: ['FACULTY', 'STAFF', 'HOD'], category: 'gate' },
+  { title: 'Visitors',          path: '/visitors',          icon: <Users className="w-3.5 h-3.5" />,           roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'Student Passes',    path: '/student-passes',    icon: <GraduationCap className="w-3.5 h-3.5" />,   roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','STUDENT','HOSTEL_WARDEN','ADMIN'], category: 'gate' },
+  { title: 'Campus Outpasses',  path: '/outpasses',         icon: <Home className="w-3.5 h-3.5" />,            roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','STUDENT','HOSTEL_WARDEN','ADMIN'], category: 'gate' },
+  { title: 'Faculty Outpasses', path: '/faculty-outpasses', icon: <Briefcase className="w-3.5 h-3.5" />,       roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'Vehicles',          path: '/vehicles',          icon: <Car className="w-3.5 h-3.5" />,             roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'Vendors',           path: '/vendors',           icon: <Truck className="w-3.5 h-3.5" />,           roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'Guards & Roster',   path: '/guards',            icon: <ShieldCheck className="w-3.5 h-3.5" />,     roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'Gates',             path: '/gates',             icon: <DoorClosed className="w-3.5 h-3.5" />,      roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'Duty Shifts',       path: '/shifts',            icon: <Clock className="w-3.5 h-3.5" />,           roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
+  { title: 'System Users',      path: '/users',             icon: <Users className="w-3.5 h-3.5" />,           roles: ['ADMIN'], category: 'admin' },
+  { title: 'Notifications',     path: '/notifications',     icon: <Bell className="w-3.5 h-3.5" />,            category: 'admin' },
+  { title: 'Profile',           path: '/profile',           icon: <UserIcon className="w-3.5 h-3.5" />,        category: 'admin' },
 ];
 
 const CATS = [
@@ -176,9 +182,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
             </div>
           </div>
           <button
-            onClick={() => {
-              logout();
-              navigate('/enter', { replace: true });
+            onClick={async () => {
+              try {
+                await authApi.logout();
+              } catch {
+                // Ensure client signs out cleanly even if token already expired
+              } finally {
+                logout();
+                navigate('/enter', { replace: true });
+              }
             }}
             title="Sign out of terminal"
             className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"

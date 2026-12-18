@@ -13,13 +13,13 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${DB_NAME:-acampusaccessdb}
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-Purva@2118_}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-changeme_local_db}
     ports:
       - "3307:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-Purva@2118_}"]
+      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD:-changeme_local_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -45,11 +45,14 @@ services:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-local}
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-acampusaccessdb}?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-root}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-Purva@2118_}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-changeme_local_db}
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
       FACE_SERVICE_URL: http://faceservice:8001
+      FACE_SERVICE_API_KEY: ${FACE_SERVICE_API_KEY:-change_me_internal_face_service_key}
       SERVER_PORT: 8080
+    volumes:
+      - backend_uploads:/app/uploads
     ports:
       - "8080:8080"
     healthcheck:
@@ -86,6 +89,11 @@ services:
       dockerfile: Dockerfile
     container_name: pict_gatesecurity_faceservice
     restart: unless-stopped
+    environment:
+      FACE_DB_PATH: /app/data/face_service.db
+      FACE_SERVICE_API_KEY: ${FACE_SERVICE_API_KEY:-change_me_internal_face_service_key}
+    volumes:
+      - face_data:/app/data
     ports:
       - "8001:8001"
     networks:
@@ -96,6 +104,10 @@ services:
 # ----------------------------------------------------------
 volumes:
   mysql_data:
+    driver: local
+  backend_uploads:
+    driver: local
+  face_data:
     driver: local
 
 networks:

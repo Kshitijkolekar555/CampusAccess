@@ -9,4 +9,6 @@ public interface StudentAuthService {
     StudentVerifyResponse verifyStudentId(String studentId);
 
     AuthResponse registerStudent(StudentRegisterRequest request);
+
+    StudentVerifyResponse getMyProfile(String username);
 }

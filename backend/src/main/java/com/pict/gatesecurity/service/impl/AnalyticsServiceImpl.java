@@ -221,7 +221,7 @@ public class AnalyticsServiceImpl implements AnalyticsService {
         List<DepartmentVisitorResponse> result = new ArrayList<>();
         for (com.pict.gatesecurity.entity.enums.HostDepartment dept :
                 com.pict.gatesecurity.entity.enums.HostDepartment.values()) {
-            long count = visitorRepository.countByTimeInBetweenAndHostDepartment(start, end, dept.name());
+            long count = visitorRepository.countByTimeInBetweenAndHostDepartment(start, end, dept);
             result.add(DepartmentVisitorResponse.builder()
                     .department(dept.name())
                     .visitorCount(count)

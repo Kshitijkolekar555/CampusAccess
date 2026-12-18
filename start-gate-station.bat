@@ -31,7 +31,8 @@ echo [3/4] Initializing Spring Boot Security Backend (Port 8081)...
 cd /d "%~dp0backend"
 set "DB_PASSWORD=root"
 set "SPRING_DATASOURCE_PASSWORD=root"
-start "CampusAccess Backend" cmd /k "set SPRING_DATASOURCE_PASSWORD=root && mvn spring-boot:run"
+set "SERVER_PORT=8081"
+start "CampusAccess Backend" cmd /k "set SERVER_PORT=8081 && set SPRING_DATASOURCE_PASSWORD=root && mvn spring-boot:run"
 
 :: 4. Start Vite Frontend Client (Port 3002)
 echo [4/4] Initializing Web Client Terminal (Port 3002)...

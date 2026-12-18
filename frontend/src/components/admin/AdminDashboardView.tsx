@@ -22,7 +22,7 @@ export const AdminDashboardView: React.FC = () => {
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useQuery<SystemStatisticsResponse>({
     queryKey: ['admin-system-stats'],
     queryFn: async () => {
-      const res = await api.get<ApiResponse<SystemStatisticsResponse>>('/statistics/system');
+      const res = await api.get<ApiResponse<SystemStatisticsResponse>>('/dashboard/statistics');
       return res.data.data;
     },
     refetchInterval: 15000,

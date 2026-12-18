@@ -70,6 +70,7 @@ export const Visitors: React.FC = () => {
 
   const [checkoutVisitor, setCheckoutVisitor] = useState<Visitor | null>(null);
   const [detailVisitor, setDetailVisitor] = useState<Visitor | null>(null);
+  const [qrCheckoutInput, setQrCheckoutInput] = useState('');
 
   const updateParam = (key: string, value: string | null) => {
     setSearchParams((prev) => {
@@ -126,6 +127,7 @@ export const Visitors: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['active-visitors-dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['guard-self-dashboard'] });
       setCheckoutVisitor(null);
+      setQrCheckoutInput('');
     },
     onError: (err: any) => {
       toast.error(err.response?.data?.message || 'Check-out failed');
@@ -363,6 +365,41 @@ export const Visitors: React.FC = () => {
         </div>
       </div>
 
+      {/* Quick QR / Pass Code Gate Check-Out Bar */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const code = qrCheckoutInput.trim();
+          if (!code) {
+            toast.error('Scan a QR payload or enter a visitor pass code');
+            return;
+          }
+          checkOutMutation.mutate({ passCode: code });
+        }}
+        className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+      >
+        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 shrink-0">
+          <Ticket className="w-4 h-4 text-indigo-600" />
+          <span>Quick QR / Pass Check-Out:</span>
+        </div>
+        <input
+          type="text"
+          value={qrCheckoutInput}
+          onChange={(e) => setQrCheckoutInput(e.target.value)}
+          placeholder="Paste scanned PICT-VISITOR:... QR or PICT-PASS-000001"
+          className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded font-mono text-slate-800 focus:outline-none focus:border-indigo-500"
+        />
+        <Button
+          type="submit"
+          variant="danger"
+          size="sm"
+          isLoading={checkOutMutation.isPending}
+          leftIcon={<LogOut className="w-3.5 h-3.5" />}
+        >
+          Verify QR & Check Out
+        </Button>
+      </form>
+
       {/* Visitor Record Table */}
       <DataTable
         columns={columns}
@@ -450,6 +487,27 @@ export const Visitors: React.FC = () => {
                 )}
               </div>
             </div>
+
+            {detailVisitor.qrCodeDataUrl && (
+              <div className="bg-slate-900 rounded-lg p-4 flex flex-col sm:flex-row items-center gap-4 text-white">
+                <img
+                  src={detailVisitor.qrCodeDataUrl}
+                  alt="Visitor QR Pass"
+                  className="w-28 h-28 bg-white p-1.5 rounded shrink-0"
+                />
+                <div className="space-y-1 text-center sm:text-left">
+                  <p className="text-[10px] font-mono uppercase tracking-wider text-emerald-400">
+                    Signed Digital Gate QR Pass
+                  </p>
+                  <p className="text-sm font-mono font-bold">
+                    {detailVisitor.passNumber || `PICT-PASS-${String(detailVisitor.id).padStart(6, '0')}`}
+                  </p>
+                  <p className="text-xs text-slate-300">
+                    Scan or verify this QR pass at campus exit to log verified departure.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {detailVisitor.notes && (
               <div className="bg-slate-50 border border-slate-200 rounded p-3 text-xs">

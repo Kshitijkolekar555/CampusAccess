@@ -159,28 +159,22 @@ The notification service handles automated communications across all campus oper
 ## Installation & Setup Guide
 
 ### Prerequisites
-- **Java JDK**: 21 or higher
+- **Java JDK**: 17 or higher
 - **Node.js**: v18.x or higher
 - **Package Manager**: npm v9+
-- **Database**: PostgreSQL 15+ (or Docker)
+- **Database**: MySQL 8.0+ / 8.4+ (or Docker)
 
 ---
 
-### Step 1: Database Setup (PostgreSQL)
+### Step 1: Database Setup (MySQL)
 
-Create a PostgreSQL database named `campusaccess_db`:
+Create a MySQL database named `acampusaccessdb`:
 
 ```sql
-CREATE DATABASE campusaccess_db;
-CREATE USER campus_user WITH ENCRYPTED PASSWORD 'campus_pass123';
-GRANT ALL PRIVILEGES ON DATABASE campusaccess_db TO campus_user;
+CREATE DATABASE acampusaccessdb;
 ```
 
-*Alternatively, run PostgreSQL via Docker:*
-
-```bash
-docker run --name campusaccess-postgres -e POSTGRES_DB=campusaccess_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:15
-```
+*Alternatively, run the full stack via Docker Compose (`docker-compose up --build`).*
 
 ---
 
@@ -190,16 +184,16 @@ docker run --name campusaccess-postgres -e POSTGRES_DB=campusaccess_db -e POSTGR
    ```bash
    cd backend
    ```
-2. Verify `src/main/resources/application.properties` database settings:
+2. Configure environment variables (or `application-local.yml` for local development):
    ```properties
-   spring.datasource.url=jdbc:postgresql://localhost:5432/campusaccess_db
-   spring.datasource.username=postgres
-   spring.datasource.password=postgres
-   spring.jpa.hibernate.ddl-auto=update
+   SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/acampusaccessdb?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+   SPRING_DATASOURCE_USERNAME=root
+   SPRING_DATASOURCE_PASSWORD=your_mysql_password
+   JWT_SECRET=your_256_bit_jwt_secret
    ```
-3. Build and run the Spring Boot application:
+3. Run the Spring Boot application:
    ```bash
-   ./mvnw clean spring-boot:run
+   mvn spring-boot:run
    ```
    *The backend server starts on `http://localhost:8080`.*
 
@@ -223,17 +217,18 @@ docker run --name campusaccess-postgres -e POSTGRES_DB=campusaccess_db -e POSTGR
 
 ---
 
-## Pre-configured Default Credentials
+## Pre-configured Default Credentials (Local / Dev Profiles Only)
 
-The system automatically seeds demo accounts upon database startup:
+When running in non-production profiles (`local` / `dev`), `DataInitializer` seeds local development accounts if absent (disabled automatically under `prod`):
 
 | Role | Username | Password | Purpose |
 | :--- | :--- | :--- | :--- |
-| **System Admin** | `admin` | `admin123` | Full system control & user management |
-| **Security Guard** | `guard1` | `guard123` | Gate terminal check-ins & QR pass verification |
-| **Staff / Faculty** | `staff1` | `staff123` | Faculty portal & staff break logging |
-| **Hostel Warden** | `warden1` | `warden123` | Hostel outpass approvals |
-| **Student** | `student1` | `student123` | Outpass applications & student portal |
+| **System Admin** | `revansutar56@gmail.com` | `revansutar@56_` | Full system control & user management |
+| **Security Guard** | `guard1` | `Guard123!` | Gate terminal check-ins & pass verification |
+| **Hostel Warden** | `warden1` | `Warden123!` | Hostel outpass approvals |
+| **Faculty** | `faculty1` | `Faculty123!` | Faculty outpass portal & visitor approvals |
+
+> Register faculty accounts through `/faculty` using institutional employee records, and register student accounts through `/student/register` using `All On-roll  FE to Phd Students list 2026-27.xlsx`. Provision additional staff/guards/wardens via Admin user management.
 
 ---
 

@@ -1,7 +1,8 @@
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
-import { LogOut, Menu, Search, Shield } from 'lucide-react';
+import { authApi } from '../../api/auth';
+import { LogOut, Menu, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
 interface TopbarProps {
@@ -11,34 +12,60 @@ interface TopbarProps {
 export const Topbar: React.FC<TopbarProps> = ({ onToggleMenu }) => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
+  const [globalQuery, setGlobalQuery] = useState('');
 
   const userInitial = user?.fullName?.trim()?.charAt(0)?.toUpperCase() || user?.username?.charAt(0)?.toUpperCase() || 'U';
-  const roleDisplay = user?.role ? user.role.replace(/_/g, ' ') : '';
+  const role = user?.role?.toUpperCase() || '';
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = globalQuery.trim();
+    const qs = trimmed ? `?q=${encodeURIComponent(trimmed)}` : '';
+    if (role === 'HOSTEL_WARDEN') {
+      navigate(`/outpasses${qs}`);
+    } else if (role === 'ADMIN' || role === 'SECURITY_OFFICER' || role === 'SECURITY_GUARD' || role === 'GUARD') {
+      navigate(`/visitors${qs}`);
+    } else if (role === 'FACULTY' || role === 'STAFF' || role === 'HOD') {
+      navigate('/faculty-dashboard');
+    } else if (role === 'STUDENT') {
+      navigate('/dashboard');
+    } else {
+      navigate(`/visitors${qs}`);
+    }
+  };
 
   return (
-    <header className="h-[52px] px-3 sm:px-6 bg-white border-b border-slate-200/90 flex items-center justify-between sticky top-0 z-20 shrink-0">
+    <header className="h-[52px] px-3 sm:px-6 bg-white border-b border-slate-200/90 flex items-center justify-between gap-2 sticky top-0 z-20 shrink-0">
       {/* Left controls: Mobile Menu + Search */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
         {onToggleMenu && (
           <button
             type="button"
             onClick={onToggleMenu}
             aria-label="Toggle navigation menu"
-            className="md:hidden flex items-center justify-center w-10 h-10 min-w-[40px] min-h-[40px] rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            className="md:hidden flex items-center justify-center w-10 h-10 min-w-[40px] min-h-[40px] rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
           >
             <Menu className="w-5 h-5" />
           </button>
         )}
 
         {/* Global search */}
-        <div className="hidden sm:flex items-center gap-2 border-b border-slate-200 pb-1 focus-within:border-indigo-500 transition-colors">
-          <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        <form
+          onSubmit={handleGlobalSearch}
+          className="flex items-center gap-2 border-b border-slate-200 pb-1 focus-within:border-indigo-500 transition-colors flex-1 sm:flex-initial max-w-[180px] sm:max-w-none"
+        >
+          <button type="submit" aria-label="Search" className="text-slate-400 hover:text-indigo-600 shrink-0">
+            <Search className="w-3.5 h-3.5" />
+          </button>
           <input
-            type="text"
-            placeholder="Search visitors, passes…"
-            className="bg-transparent border-none outline-none font-sans text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 w-44 md:w-56 focus:outline-none"
+            type="search"
+            value={globalQuery}
+            onChange={(e) => setGlobalQuery(e.target.value)}
+            placeholder={role === 'HOSTEL_WARDEN' ? 'Search outpasses…' : 'Search visitors, passes…'}
+            aria-label="Global search"
+            className="bg-transparent border-none outline-none font-sans text-xs sm:text-[13px] text-slate-800 placeholder:text-slate-400 w-full sm:w-44 md:w-56 focus:outline-none"
           />
-        </div>
+        </form>
       </div>
 
       {/* Right controls: User Profile + Logout */}
@@ -61,9 +88,15 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMenu }) => {
 
           <button
             type="button"
-            onClick={() => {
-              logout();
-              navigate('/enter', { replace: true });
+            onClick={async () => {
+              try {
+                await authApi.logout();
+              } catch {
+                // Ensure client signs out cleanly even if token already expired
+              } finally {
+                logout();
+                navigate('/enter', { replace: true });
+              }
             }}
             title="Sign out"
             aria-label="Sign out"

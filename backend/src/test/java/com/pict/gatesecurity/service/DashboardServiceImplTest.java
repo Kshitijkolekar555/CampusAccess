@@ -211,7 +211,7 @@ class DashboardServiceImplTest {
         when(hostelOutpassRepository.countByStatusAndCreatedAtBetween(eq(OutpassStatus.APPROVED), any(), any())).thenReturn(2L);
         when(hostelOutpassRepository.countByStatusAndCreatedAtBetween(eq(OutpassStatus.REJECTED), any(), any())).thenReturn(1L);
 
-        WardenDashboardResponse result = dashboardService.getWardenDashboard("Hostel-A");
+        WardenDashboardResponse result = dashboardService.getWardenDashboard(null);
 
         assertNotNull(result);
         assertEquals(5L, result.getPendingOutpassRequests());
@@ -220,6 +220,27 @@ class DashboardServiceImplTest {
         assertEquals(0L, result.getLateReturns());
         assertEquals(3L, result.getActiveOutpasses());
         assertEquals(4L, result.getTodaySubmitted());
+    }
+
+    @Test
+    void getWardenDashboard_filteredByHostel_shouldScopeQueriesToHostel() {
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus("Hostel-A", OutpassStatus.PENDING)).thenReturn(2L);
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus("Hostel-A", OutpassStatus.APPROVED)).thenReturn(4L);
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus("Hostel-A", OutpassStatus.REJECTED)).thenReturn(1L);
+        when(hostelOutpassRepository.findOverdueExitedOutpassesByHostel(eq("Hostel-A"), any())).thenReturn(List.of());
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatus("Hostel-A", OutpassStatus.EXITED)).thenReturn(1L);
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndCreatedAtBetween(eq("Hostel-A"), any(), any())).thenReturn(3L);
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatusAndCreatedAtBetween(eq("Hostel-A"), eq(OutpassStatus.APPROVED), any(), any())).thenReturn(1L);
+        when(hostelOutpassRepository.countByStudentHostelIgnoreCaseAndStatusAndCreatedAtBetween(eq("Hostel-A"), eq(OutpassStatus.REJECTED), any(), any())).thenReturn(0L);
+
+        WardenDashboardResponse result = dashboardService.getWardenDashboard("Hostel-A");
+
+        assertNotNull(result);
+        assertEquals(2L, result.getPendingOutpassRequests());
+        assertEquals(4L, result.getApprovedRequests());
+        assertEquals(1L, result.getRejectedRequests());
+        assertEquals(1L, result.getActiveOutpasses());
+        assertEquals(3L, result.getTodaySubmitted());
     }
 
     @Test
@@ -278,7 +299,7 @@ class DashboardServiceImplTest {
         LocalDate to = LocalDate.now();
 
         for (HostDepartment dept : HostDepartment.values()) {
-            when(visitorRepository.countByTimeInBetweenAndHostDepartment(any(), any(), eq(dept.name())))
+            when(visitorRepository.countByTimeInBetweenAndHostDepartment(any(), any(), eq(dept)))
                     .thenReturn(5L);
             when(studentGatePassRepository.countByStudentDepartmentAndCreatedAtBetween(
                     eq(dept.name()), any(), any())).thenReturn(3L);
@@ -437,5 +458,32 @@ class DashboardServiceImplTest {
         assertEquals(6L, stats.getTotalFacultyOutpasses());
         assertEquals(7L, stats.getTotalStudentPasses());
         assertEquals(3L, stats.getTotalHostelOutpasses());
+    }
+
+    @Test
+    void analyticsCacheableKeys_nullDates_shouldEvaluateWithoutSpelNpe() throws Exception {
+        var parser = new org.springframework.expression.spel.standard.SpelExpressionParser();
+        for (String methodName : List.of("getDailyTrends", "getWeeklyTrends", "getMonthlyTrends")) {
+            var method = DashboardServiceImpl.class.getMethod(methodName, LocalDate.class, LocalDate.class);
+            var cacheable = method.getAnnotation(org.springframework.cache.annotation.Cacheable.class);
+            assertNotNull(cacheable, methodName + " must retain @Cacheable");
+
+            var ctx = new org.springframework.context.expression.MethodBasedEvaluationContext(
+                    dashboardService,
+                    method,
+                    new Object[]{null, null},
+                    new org.springframework.core.DefaultParameterNameDiscoverer()
+            );
+            String key = parser.parseExpression(cacheable.key()).getValue(ctx, String.class);
+            assertEquals("default_default", key, methodName + " cache key failed for null dates");
+        }
+
+        when(visitorRepository.countByDateRange(any(), any())).thenReturn(List.of());
+        when(vehicleLogRepository.countByEntryTimeBetween(any(), any())).thenReturn(0L);
+        when(vendorVisitRepository.countByEntryTimeBetween(any(), any())).thenReturn(0L);
+
+        DailyTrendResponse daily = dashboardService.getDailyTrends(null, null);
+        assertNotNull(daily);
+        assertFalse(daily.getVisitorTrend().isEmpty());
     }
 }

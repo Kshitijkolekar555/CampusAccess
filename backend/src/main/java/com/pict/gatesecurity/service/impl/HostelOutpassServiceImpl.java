@@ -146,13 +146,17 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
         );
 
         if (saved.getStudentUser() != null) {
-            if (request.isApproved()) {
-                notificationService.sendOutpassApproved(
-                        saved.getStudentUser(), saved.getStudentName(), saved.getId());
-            } else {
-                notificationService.sendOutpassRejected(
-                        saved.getStudentUser(), saved.getStudentName(), saved.getId(),
-                        request.getRejectionReason());
+            try {
+                if (request.isApproved()) {
+                    notificationService.sendOutpassApproved(
+                            saved.getStudentUser(), saved.getStudentName(), saved.getId());
+                } else {
+                    notificationService.sendOutpassRejected(
+                            saved.getStudentUser(), saved.getStudentName(), saved.getId(),
+                            request.getRejectionReason());
+                }
+            } catch (Exception e) {
+                log.warn("Non-fatal notification failure for outpass {}: {}", saved.getId(), e.getMessage());
             }
         }
 

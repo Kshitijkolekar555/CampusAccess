@@ -721,6 +721,18 @@ export const VisitorPortal: React.FC = () => {
                         </p>
                       </div>
                     </div>
+                    {submittedVisitor.qrCodeDataUrl && (
+                      <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.1)', textAlign: 'center' }}>
+                        <img
+                          src={submittedVisitor.qrCodeDataUrl}
+                          alt="Visitor Gate QR Code"
+                          style={{ width: 156, height: 156, margin: '0 auto 8px', display: 'block', background: '#ffffff', padding: 8, borderRadius: 6 }}
+                        />
+                        <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10, color: 'rgba(255,255,255,0.55)', margin: 0 }}>
+                          Present QR at Guard Terminal for Gate Check-Out
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Important notice */}

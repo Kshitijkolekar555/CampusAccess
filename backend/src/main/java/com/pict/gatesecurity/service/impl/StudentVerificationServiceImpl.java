@@ -40,6 +40,9 @@ public class StudentVerificationServiceImpl implements StudentVerificationServic
     private final com.pict.gatesecurity.mapper.UserMapper userMapper;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AuthorizedStudentRepository authorizedStudentRepository;
+
     @Override
     @Transactional(readOnly = true)
     public StudentVerificationResponse identifyAndVerifyStudentFace(MultipartFile photo, String performingUsername) {
@@ -148,30 +151,50 @@ public class StudentVerificationServiceImpl implements StudentVerificationServic
             throw new BadRequestException("PRN or username query is required for manual student lookup");
         }
 
-        String trimmed = query.trim().toUpperCase();
-        // 1. Lookup by PRN
-        Optional<StudentProfile> profileOpt = studentProfileRepository.findByPrn(trimmed);
+        String trimmed = query.trim();
+        String trimmedUpper = trimmed.toUpperCase();
+        // 1. Lookup by PRN (case-insensitive)
+        Optional<StudentProfile> profileOpt = studentProfileRepository.findFirstByPrnIgnoreCase(trimmedUpper);
         if (profileOpt.isEmpty()) {
-            // 2. Lookup by Enrollment No / Username
-            Optional<User> userOpt = userRepository.findByUsername(trimmed);
+            // 2. Lookup by Enrollment No / Username (case-insensitive)
+            Optional<User> userOpt = userRepository.findFirstByUsernameIgnoreCase(trimmedUpper);
             if (userOpt.isPresent()) {
                 profileOpt = studentProfileRepository.findByUserId(userOpt.get().getId());
             }
         }
         if (profileOpt.isEmpty()) {
-            // 3. Lookup by Roll Number (e.g. 32103)
-            profileOpt = studentProfileRepository.findByRollNumber(trimmed);
+            // 3. Lookup by Roll Number (e.g. 10101)
+            profileOpt = studentProfileRepository.findByRollNumber(trimmedUpper);
         }
         if (profileOpt.isEmpty()) {
-            // 4. Lookup by Email
-            Optional<User> emailUserOpt = userRepository.findByEmail(query.trim().toLowerCase());
+            // 4. Lookup by Email (case-insensitive)
+            Optional<User> emailUserOpt = userRepository.findFirstByEmailIgnoreCase(trimmed.toLowerCase());
             if (emailUserOpt.isPresent()) {
                 profileOpt = studentProfileRepository.findByUserId(emailUserOpt.get().getId());
             }
         }
 
+        if (profileOpt.isEmpty() && authorizedStudentRepository != null) {
+            // 5. Fallback directly to 2026-27 All On-roll FE to PhD student directory
+            Optional<AuthorizedStudent> authOpt = authorizedStudentRepository.findAuthorizedByIdentifier(trimmed)
+                    .or(() -> authorizedStudentRepository.findFirstByEmailIgnoreCase(trimmed.toLowerCase()))
+                    .or(() -> authorizedStudentRepository.findFirstByMobile(trimmed.replaceAll("[^0-9]", "")));
+            if (authOpt.isPresent()) {
+                AuthorizedStudent auth = authOpt.get();
+                StudentVerificationResponse response = buildVerifiedDirectoryResponse(auth);
+                response.setIdentified(true);
+                response.setMessage("Student retrieved from 2026-27 All On-roll student directory.");
+                User guardUser = userRepository.findByUsername(performingUsername).orElse(null);
+                auditLogService.logAction(guardUser, "STUDENT_MANUAL_LOOKUP", "AuthorizedStudent", auth.getId(), null, Map.of(
+                        "prn", auth.getStudentId(),
+                        "query", trimmedUpper
+                ));
+                return response;
+            }
+        }
+
         if (profileOpt.isEmpty()) {
-            throw new ResourceNotFoundException("StudentProfile", "PRN / Enrollment / Roll / Email", trimmed);
+            throw new ResourceNotFoundException("StudentProfile", "PRN / Enrollment / Roll / Email", trimmedUpper);
         }
 
         StudentProfile profile = profileOpt.get();
@@ -182,7 +205,7 @@ public class StudentVerificationServiceImpl implements StudentVerificationServic
         User guardUser = userRepository.findByUsername(performingUsername).orElse(null);
         auditLogService.logAction(guardUser, "STUDENT_MANUAL_LOOKUP", "StudentProfile", profile.getId(), null, Map.of(
                 "prn", profile.getPrn(),
-                "query", trimmed
+                "query", trimmedUpper
         ));
 
         return response;
@@ -304,6 +327,26 @@ public class StudentVerificationServiceImpl implements StudentVerificationServic
                 .email(user.getEmail())
                 .build();
 
+        // Check active StudentGatePass & HostelOutpass
+        return populateGateAuthorization(response, prn);
+    }
+
+    private StudentVerificationResponse buildVerifiedDirectoryResponse(AuthorizedStudent auth) {
+        String prn = auth.getStudentId();
+        StudentVerificationResponse response = StudentVerificationResponse.builder()
+                .prn(prn)
+                .fullName(auth.getFullName())
+                .rollNumber(auth.getRollNumber())
+                .department(auth.getDepartment())
+                .academicYear(auth.getAcademicYear())
+                .division(auth.getDivision())
+                .phone(auth.getMobile())
+                .email(auth.getEmail())
+                .build();
+        return populateGateAuthorization(response, prn);
+    }
+
+    private StudentVerificationResponse populateGateAuthorization(StudentVerificationResponse response, String prn) {
         // Check active StudentGatePass
         List<StudentGatePass> passes = studentGatePassRepository.findByStudentPrnAndStatus(prn, PassStatus.APPROVED);
         if (passes.isEmpty()) {

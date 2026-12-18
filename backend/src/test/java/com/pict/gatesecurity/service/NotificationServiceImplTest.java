@@ -246,4 +246,20 @@ class NotificationServiceImplTest {
         notificationService.deleteNotification(1L);
         verify(notificationRepository).deleteById(1L);
     }
+
+    @Test
+    void sendOutpassApproved_nullEmail_shouldSkipSafelyWithoutThrowing() {
+        User noEmailStudent = User.builder()
+                .id(2L)
+                .username("student_noemail")
+                .fullName("No Email Student")
+                .role(UserRole.STUDENT)
+                .email(null)
+                .active(true)
+                .build();
+
+        assertDoesNotThrow(() -> notificationService.sendOutpassApproved(noEmailStudent, "No Email Student", 10L));
+        verify(notificationRepository, never()).save(any());
+        verify(emailService, never()).sendEmail(any());
+    }
 }

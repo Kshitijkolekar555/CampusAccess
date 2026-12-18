@@ -323,15 +323,23 @@ export const StudentPasses: React.FC = () => {
     {
       header: 'Actions',
       render: (p) => {
-        const canReview = user?.role !== 'STUDENT';
+        const canReviewPass =
+          p.passType === 'HOSTEL_OUTPASS'
+            ? user?.role === 'HOSTEL_WARDEN' || user?.role === 'ADMIN'
+            : user?.role !== 'STUDENT';
         const canRecordExit = user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'ADMIN' || user?.role === 'SECURITY_OFFICER';
 
         return (
           <div className="flex flex-wrap items-center gap-2">
-            {p.displayStatus === 'PENDING' && canReview && (
+            {p.displayStatus === 'PENDING' && canReviewPass && (
               <Button variant="outline" size="sm" onClick={() => { setApprovePass(p); setApprovalNotes(''); setRejectionReason(''); }}>
                 Review Pass
               </Button>
+            )}
+            {p.displayStatus === 'PENDING' && p.passType === 'HOSTEL_OUTPASS' && !canReviewPass && user?.role !== 'STUDENT' && (
+              <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded">
+                Awaiting Warden Approval
+              </span>
             )}
 
             {p.rawStatus === 'APPROVED' && !p.gateExitAt && canRecordExit && (
@@ -395,7 +403,7 @@ export const StudentPasses: React.FC = () => {
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
-              placeholder="Search / Look up student by PRN (e.g. F24IT32, S25ET034)..."
+              placeholder="Search / Look up student by Enrollment No or Roll No (e.g. F260164, C2K231296)..."
               value={prnSearch}
               onChange={(e) => {
                 setPrnSearch(e.target.value);

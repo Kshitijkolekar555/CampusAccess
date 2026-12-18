@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { GraduationCap, Users, Briefcase, ArrowRight, ArrowLeft, Shield } from 'lucide-react';
+import { GraduationCap, Users, Briefcase, ArrowRight, ArrowLeft, Shield, Home } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 const C = {
@@ -498,42 +498,113 @@ export const EnterSystem: React.FC = () => {
             </motion.div>
           </div>
 
-          {/* Guard Portal Link */}
+          {/* Guard & Warden Portal Links */}
           <div style={{
             textAlign: 'center',
-            paddingTop: 12,
+            paddingTop: 14,
             borderTop: `1px solid ${C.line}`,
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '12px 24px',
           }}>
-            <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
-              Security personnel?
-            </p>
-            <button
-              onClick={() => navigate('/login')}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: 13.5,
-                fontWeight: 600,
-                color: C.accent,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 8px',
-                borderRadius: 4,
-                transition: 'all 0.15s ease',
-                fontFamily: 'inherit',
-              }}
-              onMouseEnter={e => {
-                e.currentTarget.style.background = C.accentLight;
-              }}
-              onMouseLeave={e => {
-                e.currentTarget.style.background = 'none';
-              }}
-            >
-              <Shield size={14} />
-              Go to Guard Portal
-            </button>
+            <div>
+              <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
+                Security personnel?
+              </p>
+              <button
+                onClick={() => navigate('/login')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: C.accent,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 4,
+                  transition: 'all 0.15s ease',
+                  fontFamily: 'inherit',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = C.accentLight;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'none';
+                }}
+              >
+                <Shield size={14} />
+                Go to Guard Portal
+              </button>
+            </div>
+            <div>
+              <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
+                Hostel administration?
+              </p>
+              <button
+                onClick={() => navigate('/warden/login')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: C.accent,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 4,
+                  transition: 'all 0.15s ease',
+                  fontFamily: 'inherit',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = C.accentLight;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'none';
+                }}
+              >
+                <Home size={14} />
+                Go to Warden Portal
+              </button>
+            </div>
+            <div>
+              <p style={{ fontSize: 13, color: C.mute, margin: '0 0 6px' }}>
+                System administration?
+              </p>
+              <button
+                onClick={() => navigate('/admin/login')}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13.5,
+                  fontWeight: 600,
+                  color: C.accent,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 10px',
+                  borderRadius: 4,
+                  transition: 'all 0.15s ease',
+                  fontFamily: 'inherit',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.background = C.accentLight;
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.background = 'none';
+                }}
+              >
+                <Users size={14} />
+                Admin Login
+              </button>
+            </div>
           </div>
         </div>
       </main>

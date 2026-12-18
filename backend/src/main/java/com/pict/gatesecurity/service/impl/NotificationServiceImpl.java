@@ -13,13 +13,14 @@ import com.pict.gatesecurity.service.NotificationService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 
@@ -39,14 +40,20 @@ public class NotificationServiceImpl implements NotificationService {
     private final TemplateEngine templateEngine;
     private final com.pict.gatesecurity.repository.UserRepository userRepository;
 
+    @Autowired(required = false)
+    private NotificationAsyncDispatcher asyncDispatcher;
+
     @Override
     @Transactional
     public NotificationResponse sendNotification(User user, String recipient,
                                                   NotificationEventType eventType,
                                                   String subject, String body) {
+        if (!StringUtils.hasText(recipient)) {
+            throw new IllegalArgumentException("Notification recipient email is required");
+        }
         Notification notification = Notification.builder()
                 .user(user)
-                .recipient(recipient)
+                .recipient(recipient.trim())
                 .type(NotificationType.EMAIL)
                 .eventType(eventType)
                 .subject(subject)
@@ -57,13 +64,19 @@ public class NotificationServiceImpl implements NotificationService {
                 .build();
 
         Notification saved = notificationRepository.save(notification);
-        sendAsync(saved);
+        dispatchAsync(saved);
         return notificationMapper.toResponse(saved);
     }
 
-    @Async("notificationExecutor")
-    @Transactional
-    public void sendAsync(Notification notification) {
+    private void dispatchAsync(Notification notification) {
+        if (asyncDispatcher != null) {
+            asyncDispatcher.sendEmailAsync(notification);
+        } else {
+            executeEmailSendSync(notification);
+        }
+    }
+
+    private void executeEmailSendSync(Notification notification) {
         try {
             emailService.sendEmail(notification);
             notification.setStatus(NotificationStatus.SENT);
@@ -83,7 +96,7 @@ public class NotificationServiceImpl implements NotificationService {
     private void send(Notification notification) {
         try {
             Notification saved = notificationRepository.save(notification);
-            sendAsync(saved);
+            dispatchAsync(saved);
         } catch (Exception e) {
             log.warn("Failed to save or send notification: {}", e.getMessage());
         }
@@ -92,6 +105,9 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendPasswordResetEmail(User user, String token) {
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
         Context context = new Context();
         context.setVariable("name", user.getFullName());
         context.setVariable("token", token);
@@ -107,6 +123,9 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendPasswordChangedEmail(User user) {
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
         Context context = new Context();
         context.setVariable("name", user.getFullName());
 
@@ -121,7 +140,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendAccountCreatedEmail(User user) {
-        if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
             return;
         }
         try {
@@ -144,72 +163,102 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendGatePassApproved(User user, String studentName, Long passId) {
-        Context context = new Context();
-        context.setVariable("studentName", studentName);
-        context.setVariable("passId", passId);
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
+        try {
+            Context context = new Context();
+            context.setVariable("studentName", studentName);
+            context.setVariable("passId", passId);
 
-        String subject = "Gate Pass Approved";
-        String body = templateEngine.process("email/gatepass-approved", context);
+            String subject = "Gate Pass Approved";
+            String body = templateEngine.process("email/gatepass-approved", context);
 
-        Notification notification = buildNotification(user, user.getEmail(),
-                NotificationEventType.STUDENT_GATEPASS_APPROVED, subject, body);
-        send(notification);
+            Notification notification = buildNotification(user, user.getEmail(),
+                    NotificationEventType.STUDENT_GATEPASS_APPROVED, subject, body);
+            send(notification);
+        } catch (Exception e) {
+            log.warn("Failed to send gate pass approved email for {}: {}", user.getUsername(), e.getMessage());
+        }
     }
 
     @Override
     @Transactional
     public void sendGatePassRejected(User user, String studentName, Long passId, String reason) {
-        Context context = new Context();
-        context.setVariable("studentName", studentName);
-        context.setVariable("passId", passId);
-        context.setVariable("reason", reason);
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
+        try {
+            Context context = new Context();
+            context.setVariable("studentName", studentName);
+            context.setVariable("passId", passId);
+            context.setVariable("reason", reason);
 
-        String subject = "Gate Pass Rejected";
-        String body = templateEngine.process("email/gatepass-rejected", context);
+            String subject = "Gate Pass Rejected";
+            String body = templateEngine.process("email/gatepass-rejected", context);
 
-        Notification notification = buildNotification(user, user.getEmail(),
-                NotificationEventType.STUDENT_GATEPASS_REJECTED, subject, body);
-        send(notification);
+            Notification notification = buildNotification(user, user.getEmail(),
+                    NotificationEventType.STUDENT_GATEPASS_REJECTED, subject, body);
+            send(notification);
+        } catch (Exception e) {
+            log.warn("Failed to send gate pass rejected email for {}: {}", user.getUsername(), e.getMessage());
+        }
     }
 
     @Override
     @Transactional
     public void sendOutpassApproved(User user, String studentName, Long outpassId) {
-        Context context = new Context();
-        context.setVariable("studentName", studentName);
-        context.setVariable("outpassId", outpassId);
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
+        try {
+            Context context = new Context();
+            context.setVariable("studentName", studentName);
+            context.setVariable("outpassId", outpassId);
 
-        String subject = "Hostel Outpass Approved";
-        String body = templateEngine.process("email/outpass-approved", context);
+            String subject = "Hostel Outpass Approved";
+            String body = templateEngine.process("email/outpass-approved", context);
 
-        Notification notification = buildNotification(user, user.getEmail(),
-                NotificationEventType.HOSTEL_OUTPASS_APPROVED, subject, body);
-        send(notification);
+            Notification notification = buildNotification(user, user.getEmail(),
+                    NotificationEventType.HOSTEL_OUTPASS_APPROVED, subject, body);
+            send(notification);
+        } catch (Exception e) {
+            log.warn("Failed to send outpass approved email for {}: {}", user.getUsername(), e.getMessage());
+        }
     }
 
     @Override
     @Transactional
     public void sendOutpassRejected(User user, String studentName, Long outpassId, String reason) {
-        Context context = new Context();
-        context.setVariable("studentName", studentName);
-        context.setVariable("outpassId", outpassId);
-        context.setVariable("reason", reason);
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
+        try {
+            Context context = new Context();
+            context.setVariable("studentName", studentName);
+            context.setVariable("outpassId", outpassId);
+            context.setVariable("reason", reason);
 
-        String subject = "Hostel Outpass Rejected";
-        String body = templateEngine.process("email/outpass-rejected", context);
+            String subject = "Hostel Outpass Rejected";
+            String body = templateEngine.process("email/outpass-rejected", context);
 
-        Notification notification = buildNotification(user, user.getEmail(),
-                NotificationEventType.HOSTEL_OUTPASS_REJECTED, subject, body);
-        send(notification);
+            Notification notification = buildNotification(user, user.getEmail(),
+                    NotificationEventType.HOSTEL_OUTPASS_REJECTED, subject, body);
+            send(notification);
+        } catch (Exception e) {
+            log.warn("Failed to send outpass rejected email for {}: {}", user.getUsername(), e.getMessage());
+        }
     }
 
     @Override
     @Transactional
     public void sendOutpassSubmitted(User user, String studentName, Long outpassId) {
-        if (user == null) return;
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
         String subject = "Hostel Outpass Submitted";
         String body = "Dear " + studentName + ", your outpass request #" + outpassId + " has been successfully submitted and is under review.";
-        Notification notification = buildNotification(user, user.getEmail() != null ? user.getEmail() : user.getUsername(),
+        Notification notification = buildNotification(user, user.getEmail(),
                 NotificationEventType.HOSTEL_OUTPASS_SUBMITTED, subject, body);
         send(notification);
     }
@@ -217,10 +266,12 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendOutpassReturned(User user, String studentName, Long outpassId) {
-        if (user == null) return;
+        if (user == null || !StringUtils.hasText(user.getEmail())) {
+            return;
+        }
         String subject = "Hostel Outpass Closed - Student Returned";
         String body = "Dear " + studentName + ", your return to campus for outpass #" + outpassId + " has been logged.";
-        Notification notification = buildNotification(user, user.getEmail() != null ? user.getEmail() : user.getUsername(),
+        Notification notification = buildNotification(user, user.getEmail(),
                 NotificationEventType.HOSTEL_OUTPASS_RETURNED, subject, body);
         send(notification);
     }
@@ -228,17 +279,24 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendSecurityAlert(User recipient, String message) {
-        Context context = new Context();
-        context.setVariable("name", recipient.getFullName());
-        context.setVariable("message", message);
-        context.setVariable("timestamp", OffsetDateTime.now().toString());
+        if (recipient == null || !StringUtils.hasText(recipient.getEmail())) {
+            return;
+        }
+        try {
+            Context context = new Context();
+            context.setVariable("name", recipient.getFullName());
+            context.setVariable("message", message);
+            context.setVariable("timestamp", OffsetDateTime.now().toString());
 
-        String subject = "SECURITY ALERT - PICT Gate Security";
-        String body = templateEngine.process("email/security-alert", context);
+            String subject = "SECURITY ALERT - PICT Gate Security";
+            String body = templateEngine.process("email/security-alert", context);
 
-        Notification notification = buildNotification(recipient, recipient.getEmail(),
-                NotificationEventType.SECURITY_ALERT, subject, body);
-        send(notification);
+            Notification notification = buildNotification(recipient, recipient.getEmail(),
+                    NotificationEventType.SECURITY_ALERT, subject, body);
+            send(notification);
+        } catch (Exception e) {
+            log.warn("Failed to send security alert email for {}: {}", recipient.getUsername(), e.getMessage());
+        }
     }
 
     @Override
@@ -325,7 +383,7 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setStatus(NotificationStatus.PENDING);
         Notification saved = notificationRepository.save(notification);
 
-        sendAsync(saved);
+        dispatchAsync(saved);
         return notificationMapper.toResponse(saved);
     }
 

@@ -22,6 +22,7 @@ import { Profile } from '../pages/Profile';
 import { TeacherDashboardView } from '../pages/TeacherDashboardView';
 import { FacultyPortal } from '../pages/FacultyPortal';
 import { FacultyDashboard } from '../pages/FacultyDashboard';
+import { ResetPassword } from '../pages/ResetPassword';
 import type { UserRole } from '../types';
 
 // Protected Route Component with strict role checks
@@ -32,8 +33,8 @@ const ProtectedLayout: React.FC<{ allowedRoles?: UserRole[] }> = ({ allowedRoles
     return <Navigate to="/enter" replace />;
   }
 
-  // Supported roles include Student, Guards, Faculty, Staff, Admin, and Hostel Warden
-  const supportedRoles: UserRole[] = ['STUDENT', 'SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'STAFF', 'FACULTY', 'ADMIN', 'HOSTEL_WARDEN'];
+  // Supported roles include Student, Guards, Faculty, Staff, HOD, Admin, and Hostel Warden
+  const supportedRoles: UserRole[] = ['STUDENT', 'SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'STAFF', 'FACULTY', 'HOD', 'ADMIN', 'HOSTEL_WARDEN'];
   if (user && !supportedRoles.includes(user.role)) {
     return <Navigate to="/enter" replace />;
   }
@@ -70,9 +71,11 @@ export const AppRoutes: React.FC = () => {
       {/* Visitor self-registration portal */}
       <Route path="/visitor" element={<VisitorPortal />} />
 
-      {/* Guard/legacy login route — used by guards and as fallback */}
+      {/* Guard/Warden/Admin login routes */}
       <Route path="/login" element={<Login />} />
+      <Route path="/warden/login" element={<Login defaultRole="HOSTEL_WARDEN" />} />
       <Route path="/admin/login" element={<Login defaultRole="ADMIN" />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* ── General Protected Routes ──────────────────────────────────── */}
       <Route element={<ProtectedLayout />}>
@@ -80,25 +83,39 @@ export const AppRoutes: React.FC = () => {
         <Route path="/profile"   element={<Profile />} />
       </Route>
 
-      {/* ── Guard-Only Routes ─────────────────────────────────────────── */}
-      <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER']} />}>
+      {/* ── Guard & Admin Operations Routes ───────────────────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN']} />}>
         <Route path="/visitors" element={<Visitors />} />
         <Route path="/vehicles" element={<Vehicles />} />
         <Route path="/vendors"  element={<Vendors />} />
         <Route path="/guards"   element={<Guards />} />
         <Route path="/gates"    element={<Gates />} />
+        <Route path="/shifts"   element={<Shifts />} />
+      </Route>
+
+      {/* ── Admin User Management Route ───────────────────────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['ADMIN']} />}>
+        <Route path="/users" element={<Users />} />
+      </Route>
+
+      {/* ── Notifications (All Authorized Campus Roles) ───────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'STUDENT', 'HOSTEL_WARDEN', 'ADMIN', 'FACULTY', 'STAFF', 'HOD']} />}>
+        <Route path="/notifications" element={<Notifications />} />
       </Route>
 
       {/* ── Passes & Outpasses (Guard, Student, Warden, Admin) ────────── */}
       <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'STUDENT', 'HOSTEL_WARDEN', 'ADMIN']} />}>
         <Route path="/student-passes"   element={<StudentPasses />} />
         <Route path="/outpasses"        element={<HostelOutpasses />} />
+      </Route>
+
+      {/* ── Faculty Outpasses (Guard, Admin, Faculty, Staff, HOD) ─────── */}
+      <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN', 'FACULTY', 'STAFF', 'HOD']} />}>
         <Route path="/faculty-outpasses" element={<Dashboard defaultMode="FACULTY_OUTPASSES" />} />
-        <Route path="/notifications"    element={<Navigate to="/dashboard" replace />} />
       </Route>
 
       {/* ── Faculty / Staff Routes ────────────────────────────────────── */}
-      <Route element={<ProtectedLayout allowedRoles={['FACULTY', 'STAFF', 'ADMIN']} />}>
+      <Route element={<ProtectedLayout allowedRoles={['FACULTY', 'STAFF', 'HOD', 'ADMIN']} />}>
         <Route path="/faculty/dashboard" element={<FacultyDashboard />} />
         <Route path="/teacher" element={<TeacherDashboardView />} />
       </Route>

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { hostelOutpassApi } from '../api/hostelOutpasses';
 import { HostelOutpass } from '../types';
@@ -26,8 +27,15 @@ export const HostelOutpasses: React.FC = () => {
     return new Date(d.getTime() - tzOffset).toISOString().slice(0, 16);
   };
 
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get('q') || '';
+  const [searchQuery, setSearchQuery] = useState(urlQuery);
   const [statusFilter, setStatusFilter] = useState<string>('');
+
+  useEffect(() => {
+    setSearchQuery(urlQuery);
+    setPage(0);
+  }, [urlQuery]);
 
   // Query — real-time polling so guard immediately sees new student requests
   const { data: pageData, isLoading, refetch } = useQuery({
@@ -147,7 +155,8 @@ export const HostelOutpasses: React.FC = () => {
     },
   });
 
-  const canReview = user?.role === 'ADMIN' || user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'SECURITY_OFFICER' || user?.role === 'HOSTEL_WARDEN';
+  const canApproveReject = user?.role === 'HOSTEL_WARDEN' || user?.role === 'ADMIN';
+  const canOperateGate = user?.role === 'ADMIN' || user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'SECURITY_OFFICER';
 
   const columns: Column<HostelOutpass>[] = [
     {
@@ -194,19 +203,24 @@ export const HostelOutpasses: React.FC = () => {
       header: 'Actions',
       render: (o) => (
         <div className="flex flex-wrap items-center gap-2">
-          {canReview && o.status === 'PENDING' && (
+          {canApproveReject && o.status === 'PENDING' && (
             <Button variant="outline" size="sm" onClick={() => { setApproveOutpass(o); setRejectionReasonInput(''); setWardenRemarksInput(''); }}>
               Review Request
             </Button>
           )}
+          {!canApproveReject && o.status === 'PENDING' && (
+            <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-2 py-1 rounded">
+              Awaiting Warden Approval
+            </span>
+          )}
 
-          {canReview && o.status === 'APPROVED' && !o.gateExitAt && (
+          {canOperateGate && o.status === 'APPROVED' && !o.gateExitAt && (
             <Button variant="primary" size="sm" onClick={() => exitMutation.mutate(o.id)} leftIcon={<LogOut className="w-3.5 h-3.5" />}>
               Exit Gate
             </Button>
           )}
 
-          {canReview && o.gateExitAt && !o.actualReturnTime && (
+          {canOperateGate && o.gateExitAt && !o.actualReturnTime && o.status !== 'RETURNED' && (
             <Button variant="success" size="sm" onClick={() => entryMutation.mutate(o.id)} leftIcon={<LogIn className="w-3.5 h-3.5" />}>
               Return Entry
             </Button>
@@ -260,8 +274,8 @@ export const HostelOutpasses: React.FC = () => {
             <option value="">All Statuses</option>
             <option value="PENDING">Pending Review</option>
             <option value="APPROVED">Approved (Gate Ready)</option>
-            <option value="ACTIVE">Active (Outside Campus)</option>
-            <option value="COMPLETED">Completed (Returned)</option>
+            <option value="EXITED">Exited (Outside Campus)</option>
+            <option value="RETURNED">Returned (Completed)</option>
             <option value="REJECTED">Rejected</option>
           </select>
 

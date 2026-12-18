@@ -32,7 +32,7 @@ public class VisitorCheckInRequest {
 
     @NotBlank(message = "Host name is required")
     @Size(min = 2, max = 150, message = "Host name must be between 2 and 150 characters")
-    @Pattern(regexp = "^[a-zA-Z\\s.']{2,150}$", message = "Host name must contain letters and spaces only")
+    @Pattern(regexp = "^[a-zA-Z\\s.'()-]{2,150}$", message = "Host name must contain letters, spaces, dots, apostrophes, hyphens, or parentheses")
     private String hostName;
 
     @NotNull(message = "Host type is required")

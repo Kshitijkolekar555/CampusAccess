@@ -34,5 +34,14 @@ public interface HostelOutpassRepository extends JpaRepository<HostelOutpass, Lo
 
     long countByStatus(OutpassStatus status);
 
+    long countByStudentHostelIgnoreCaseAndStatus(String studentHostel, OutpassStatus status);
+
+    long countByStudentHostelIgnoreCaseAndCreatedAtBetween(String studentHostel, OffsetDateTime start, OffsetDateTime end);
+
+    long countByStudentHostelIgnoreCaseAndStatusAndCreatedAtBetween(String studentHostel, OutpassStatus status, OffsetDateTime start, OffsetDateTime end);
+
+    @Query("SELECT ho FROM HostelOutpass ho WHERE LOWER(ho.studentHostel) = LOWER(:hostel) AND ho.status = 'EXITED' AND ho.expectedReturnTime < :now")
+    List<HostelOutpass> findOverdueExitedOutpassesByHostel(@Param("hostel") String hostel, @Param("now") OffsetDateTime now);
+
     long countByGateIdAndStatusAndCreatedAtBetween(Long gateId, OutpassStatus status, OffsetDateTime start, OffsetDateTime end);
 }

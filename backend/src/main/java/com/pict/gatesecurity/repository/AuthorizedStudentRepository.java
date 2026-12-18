@@ -17,6 +17,10 @@ public interface AuthorizedStudentRepository extends JpaRepository<AuthorizedStu
 
     Optional<AuthorizedStudent> findFirstByRollNumberIgnoreCase(String rollNumber);
 
+    Optional<AuthorizedStudent> findFirstByEmailIgnoreCase(String email);
+
+    Optional<AuthorizedStudent> findFirstByMobile(String mobile);
+
     boolean existsByStudentIdIgnoreCase(String studentId);
 
     @Query("SELECT s FROM AuthorizedStudent s WHERE " +
