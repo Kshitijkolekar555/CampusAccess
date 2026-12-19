@@ -6,7 +6,7 @@ export const INDIAN_PHONE_REGEX = /^[6-9][0-9]{9}$/;
 export const INDIAN_VEHICLE_REGEX = /^[A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{1,4}$/;
 export const PASSWORD_STRENGTH_REGEX = /^.{6,}$/;
 export const NAME_REGEX = /^[a-zA-Z\s.']{2,150}$/;
-export const PRN_REGEX = /^[A-Z0-9]{8,20}$/;
+export const PRN_REGEX = /^[A-Z0-9]{6,20}$/;
 export const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 const MEANINGLESS_INPUTS = new Set([
@@ -102,7 +102,7 @@ export const validatePrn = (prn: string, isRequired = false): string | null => {
   }
   const clean = prn.trim().toUpperCase();
   if (!PRN_REGEX.test(clean)) {
-    return 'PRN must be 8 to 20 alphanumeric characters (e.g. C2K21001)';
+    return 'PRN must be 6 to 20 alphanumeric characters (e.g. F260164 or F24CE342)';
   }
   return null;
 };

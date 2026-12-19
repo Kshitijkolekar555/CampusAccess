@@ -48,6 +48,9 @@ public class GuardServiceImpl implements GuardService {
         User user = userRepository.findById(request.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getUserId()));
 
+        if (guardRepository.findByUserId(user.getId()).isPresent()) {
+            throw new DuplicateResourceException("A guard profile already exists for user '" + user.getUsername() + "'");
+        }
         if (guardRepository.existsByEmployeeCode(request.getEmployeeCode())) {
             throw new DuplicateResourceException("Employee code '" + request.getEmployeeCode() + "' is already registered");
         }
@@ -199,7 +202,7 @@ public class GuardServiceImpl implements GuardService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ShiftResponse getCurrentShift(String performingUsername) {
         User user = userRepository.findByUsername(performingUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));
@@ -274,7 +277,7 @@ public class GuardServiceImpl implements GuardService {
     public GuardDashboardResponse getGuardDashboard() {
         long activeShiftsCount = shiftRepository.countByStatus(ShiftStatus.ONGOING);
         long activeGuardCount = guardRepository.count();
-        long activeVisitorsInsideCount = visitorRepository.countByTimeOutIsNull();
+        long activeVisitorsInsideCount = visitorRepository.countActiveInsideCampus();
         OffsetDateTime todayStart = LocalDate.now().atStartOfDay(ZoneOffset.ofHoursMinutes(5, 30)).toOffsetDateTime();
         OffsetDateTime todayEnd = LocalDate.now().plusDays(1).atStartOfDay(ZoneOffset.ofHoursMinutes(5, 30)).toOffsetDateTime();
         long totalVisitorsCheckedInTodayCount = visitorRepository.countByTimeInBetween(todayStart, todayEnd);

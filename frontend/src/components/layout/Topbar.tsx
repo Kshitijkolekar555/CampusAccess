@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { useAuthStore } from '../../store/authStore';
+import { performLogout } from '../../lib/queryClient';
 import { LogOut, Menu, Search, Shield } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -67,8 +68,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleMenu }) => {
 
           <button
             type="button"
-            onClick={() => {
-              logout();
+            onClick={async () => {
+              await performLogout();
               navigate('/enter', { replace: true });
             }}
             title="Sign out"

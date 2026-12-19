@@ -173,6 +173,10 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
         Gate gate = gateRepository.findById(gateId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gate", "id", gateId));
 
+        if (Boolean.FALSE.equals(gate.getActive())) {
+            throw new BadRequestException("Cannot record exit through inactive gate: " + gate.getName());
+        }
+
         User performer = userRepository.findByUsername(performingUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));
 

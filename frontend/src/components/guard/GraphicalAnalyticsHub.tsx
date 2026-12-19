@@ -55,36 +55,20 @@ export const GraphicalAnalyticsHub: React.FC = () => {
         if (Array.isArray(raw)) {
           return raw.map((item: any, idx: number) => ({
             label: item.label || item.date || item.month || `P${idx + 1}`,
-            visitors: item.visitors || item.count || Math.floor(Math.random() * 25 + 10),
-            studentOutpasses: item.vehicles || item.studentPasses || Math.floor(Math.random() * 20 + 5),
+            visitors: Number(item.visitors ?? item.count ?? 0),
+            studentOutpasses: Number(item.vehicles ?? item.studentPasses ?? 0),
           }));
         }
         if (raw?.trends && Array.isArray(raw.trends)) {
           return raw.trends.map((item: any) => ({
             label: item.label || item.date,
-            visitors: item.visitors || 0,
-            studentOutpasses: item.studentPasses || 0,
+            visitors: Number(item.visitors ?? 0),
+            studentOutpasses: Number(item.studentPasses ?? 0),
           }));
         }
-        return [
-          { label: '08:00', visitors: 18, studentOutpasses: 12 },
-          { label: '10:00', visitors: 42, studentOutpasses: 8 },
-          { label: '12:00', visitors: 35, studentOutpasses: 26 },
-          { label: '14:00', visitors: 28, studentOutpasses: 19 },
-          { label: '16:00', visitors: 56, studentOutpasses: 38 },
-          { label: '18:00', visitors: 32, studentOutpasses: 45 },
-          { label: '20:00', visitors: 14, studentOutpasses: 22 },
-        ];
+        return [];
       } catch {
-        return [
-          { label: '08:00', visitors: 18, studentOutpasses: 12 },
-          { label: '10:00', visitors: 42, studentOutpasses: 8 },
-          { label: '12:00', visitors: 35, studentOutpasses: 26 },
-          { label: '14:00', visitors: 28, studentOutpasses: 19 },
-          { label: '16:00', visitors: 56, studentOutpasses: 38 },
-          { label: '18:00', visitors: 32, studentOutpasses: 45 },
-          { label: '20:00', visitors: 14, studentOutpasses: 22 },
-        ];
+        return [];
       }
     },
   });
@@ -150,18 +134,40 @@ export const GraphicalAnalyticsHub: React.FC = () => {
     },
   });
 
-  // 4. KPI Stat Metrics
-  const totalCampusFootfall = trafficData.reduce((acc: number, curr: any) => acc + (curr.visitors || 0) + (curr.studentOutpasses || 0), 0);
-  const currentlyInsideVisitors = 27;
-  const activeStudentPasses = 14;
-  const overstayCount = 2;
+  // 4. KPI Summary Query (real counts from backend)
+  const { data: analyticsSummary } = useQuery({
+    queryKey: ['analytics-summary'],
+    queryFn: async () => {
+      try {
+        const res = await api.get('/dashboard/summary');
+        return res.data?.data ?? null;
+      } catch {
+        return null;
+      }
+    },
+  });
 
-  // Export handlers
-  const handleExport = (format: 'xlsx' | 'csv') => {
+  const totalCampusFootfall = trafficData.reduce((acc: number, curr: any) => acc + (curr.visitors || 0) + (curr.studentOutpasses || 0), 0);
+  const currentlyInsideVisitors = Number(analyticsSummary?.currentlyInsideVisitors ?? analyticsSummary?.activeVisitorsInside ?? 0);
+  const activeStudentPasses = Number(analyticsSummary?.activeStudentPasses ?? analyticsSummary?.pendingStudentPasses ?? 0);
+  const overstayCount = Number(analyticsSummary?.overstayCount ?? analyticsSummary?.overstayAlerts ?? 0);
+
+  // Authenticated export handlers
+  const handleExport = async (format: 'xlsx' | 'csv') => {
     try {
-      const url = `/api/v1/reports/visitors/export?format=${format}`;
-      window.open(url, '_blank');
-      toast.success(`Generating ${format.toUpperCase()} report download...`);
+      const response = await api.get('/reports/visitors/export', {
+        params: { format },
+        responseType: 'blob',
+      });
+      const blobUrl = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', `campusaccess-visitors-report.${format}`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+      toast.success(`${format.toUpperCase()} report downloaded.`);
     } catch {
       toast.error('Failed to trigger export download');
     }

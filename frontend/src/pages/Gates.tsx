@@ -113,7 +113,7 @@ export const Gates: React.FC = () => {
             onChange={(e) => setForm({ ...form, location: e.target.value })} 
           />
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
-            <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={createMutation.isPending}>Save Location</Button>
           </div>
         </form>

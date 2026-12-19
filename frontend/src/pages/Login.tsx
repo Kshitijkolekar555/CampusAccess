@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { queryClient } from '../lib/queryClient';
 import { authApi } from '../api/auth';
 import {
   Eye, EyeOff, Lock, User as UserIcon, GraduationCap,
@@ -126,7 +127,7 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
   const [regPhone, setRegPhone]           = useState('');
   const [regPassword, setRegPassword]     = useState('');
 
-  const { setAuth } = useAuthStore();
+  const { setAuth, isAuthenticated, user } = useAuthStore();
   const navigate    = useNavigate();
 
   useEffect(() => {
@@ -134,6 +135,17 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
     setActionMode('LOGIN');
     setIsForgotPassword(false);
   }, [defaultRole]);
+
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      const role = user.role;
+      const matchesAdmin = isAdminLogin && role === 'ADMIN';
+      const matchesGuardWarden = !isAdminLogin && (role === 'SECURITY_GUARD' || role === 'GUARD' || role === 'SECURITY_OFFICER' || role === 'HOSTEL_WARDEN');
+      if (matchesAdmin || matchesGuardWarden) {
+        navigate('/dashboard', { replace: true });
+      }
+    }
+  }, [isAuthenticated, user, isAdminLogin, navigate]);
 
   /* handlers ------------------------------------------------------------- */
   const handleStandardLogin = async (e: React.FormEvent) => {
@@ -144,16 +156,17 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
     try {
       const data = await authApi.login({ username: u, password, expectedRole: selectedRole });
       const userRole = data.user.role;
-      const isGuardMatch = !isAdminLogin && (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER');
+      const isGuardMatch = selectedRole === 'SECURITY_GUARD' && (userRole.includes('GUARD') || userRole === 'SECURITY_OFFICER');
       const isDirectMatch = userRole === selectedRole;
 
       if (!isDirectMatch && !isGuardMatch) {
         toast.error(`Role mismatch: account is registered as [${userRole}], not [${selectedRole}].`);
         return;
       }
+      queryClient.clear();
       setAuth(data.user, data.accessToken, data.refreshToken);
       toast.success(`Welcome back, ${data.user.fullName}!`);
-      navigate('/dashboard');
+      navigate('/dashboard', { replace: true });
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Authentication failed. Please verify credentials.';
       toast.error(msg);
@@ -205,25 +218,6 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
       setIsForgotPassword(false); setForgotIdentifier('');
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Password reset request failed');
-    } finally { setLoading(false); }
-  };
-
-  /* fill-form helper (does NOT auto-submit) */
-  const fillDemo = (u: string, p: string, role: UserRole) => {
-    setSelectedRole(role); setUsername(u); setPassword(p);
-  };
-
-  /* quick 1-click demo (fills + submits) */
-  const quickDemo = async (u: string, p: string, role: UserRole) => {
-    setSelectedRole(role); setUsername(u); setPassword(p);
-    setLoading(true);
-    try {
-      const data = await authApi.login({ username: u, password: p, expectedRole: role });
-      setAuth(data.user, data.accessToken, data.refreshToken);
-      toast.success(`Signed in as ${data.user.fullName}`);
-      navigate('/dashboard');
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || 'Authentication failed');
     } finally { setLoading(false); }
   };
 
@@ -427,32 +421,57 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
           {!isForgotPassword && actionMode === 'LOGIN' && (
             <form onSubmit={handleStandardLogin}>
               <div style={{ display: 'flex', gap: 6, marginBottom: 20, background: '#f1f5f9', padding: 4, borderRadius: 6 }}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRole(isAdminLogin ? 'ADMIN' : 'SECURITY_GUARD')}
-                  style={{
-                    flex: 1,
-                    padding: '8px 8px',
-                    borderRadius: 4,
-                    border: 'none',
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    cursor: 'default',
-                    background: '#ffffff',
-                    color: '#0f172a',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
-                    transition: 'all 0.15s ease',
-                  }}
-                >
-                  {isAdminLogin ? 'System Administrator' : 'Security Guard'}
-                </button>
+                {isAdminLogin ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRole('ADMIN')}
+                    style={{
+                      flex: 1, padding: '8px 8px', borderRadius: 4, border: 'none', fontSize: 11.5,
+                      fontWeight: 600, cursor: 'default', background: '#ffffff', color: '#0f172a',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                    }}
+                  >
+                    System Administrator
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRole('SECURITY_GUARD')}
+                      style={{
+                        flex: 1, padding: '8px 8px', borderRadius: 4, border: 'none', fontSize: 11.5,
+                        fontWeight: 600, cursor: 'pointer',
+                        background: selectedRole === 'SECURITY_GUARD' ? '#ffffff' : 'transparent',
+                        color: selectedRole === 'SECURITY_GUARD' ? '#0f172a' : '#64748b',
+                        boxShadow: selectedRole === 'SECURITY_GUARD' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      Security Guard
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRole('HOSTEL_WARDEN')}
+                      style={{
+                        flex: 1, padding: '8px 8px', borderRadius: 4, border: 'none', fontSize: 11.5,
+                        fontWeight: 600, cursor: 'pointer',
+                        background: selectedRole === 'HOSTEL_WARDEN' ? '#ffffff' : 'transparent',
+                        color: selectedRole === 'HOSTEL_WARDEN' ? '#0f172a' : '#64748b',
+                        boxShadow: selectedRole === 'HOSTEL_WARDEN' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      Hostel Warden
+                    </button>
+                  </>
+                )}
               </div>
 
               <UInput
-                label={isAdminLogin ? 'Admin Username' : 'Guard Username'}
+                label={isAdminLogin ? 'Admin Username' : selectedRole === 'HOSTEL_WARDEN' ? 'Warden Username' : 'Guard Username'}
                 value={username}
                 onChange={setUsername}
-                placeholder={isAdminLogin ? 'Enter admin username' : 'Enter guard username'}
+                placeholder={isAdminLogin ? 'Enter admin username' : selectedRole === 'HOSTEL_WARDEN' ? 'Enter warden username' : 'Enter guard username'}
                 icon={<UserIcon size={15}/>}
                 required
                 autoComplete="username"
@@ -486,10 +505,10 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
                 </button>
               </div>
               <button type="submit" className="submit-btn" disabled={loading}>
-                {loading ? 'Signing in…' : (isAdminLogin ? 'Sign in as Admin' : 'Sign in as Guard')}
+                {loading ? 'Signing in…' : (isAdminLogin ? 'Sign in as Admin' : selectedRole === 'HOSTEL_WARDEN' ? 'Sign in as Warden' : 'Sign in as Guard')}
                 {!loading && <ArrowRight size={14} className="arrow"/>}
               </button>
-              {!isAdminLogin && (
+              {!isAdminLogin && selectedRole === 'SECURITY_GUARD' && (
                 <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: C.mute }}>
                   Don't have an account?{' '}
                   <button
@@ -540,38 +559,6 @@ export const Login: React.FC<{ defaultRole?: UserRole }> = ({ defaultRole = 'SEC
                 </button>
               </div>
             </form>
-          )}
-
-          {/* ── DEMO PRESETS (collapsible) ─────────────────────────────────── */}
-          {!isAdminLogin && actionMode === 'LOGIN' && !isForgotPassword && (
-            <details style={{ marginTop:28 }}>
-              <summary style={{
-                cursor:'pointer', fontFamily:'Inter,sans-serif', fontSize:12,
-                color:C.mute, display:'flex', alignItems:'center', justifyContent:'space-between',
-                borderTop:`1px solid ${C.line}`, paddingTop:16, userSelect:'none',
-              }}>
-                <span>Quick demo test presets</span>
-                <ChevronDown size={13} style={{ color:C.mute }}/>
-              </summary>
-              <div style={{ marginTop:12, display:'flex', flexDirection:'column', gap:8 }}>
-                {[
-                  { user:'guard1', pass:'Guard123!', role:'SECURITY_GUARD' as UserRole, label:'Security Guard' },
-                ].map(d => (
-                  <div key={d.role} style={{
-                    display:'flex', alignItems:'center', justifyContent:'space-between',
-                    padding:'6px 0', borderBottom:`1px solid ${C.line}`,
-                  }}>
-                    <div>
-                      <span style={{ fontFamily:'Inter,sans-serif', fontSize:12, color:C.text, fontWeight:500 }}>{d.label}</span>
-                      <span style={{ fontFamily:'JetBrains Mono,monospace', fontSize:11, color:C.mute, marginLeft:8 }}>{d.user}</span>
-                    </div>
-                    <button className="demo-use" type="button" onClick={() => quickDemo(d.user, d.pass, d.role)}>
-                      Use & Sign In
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </details>
           )}
 
           {/* footer */}

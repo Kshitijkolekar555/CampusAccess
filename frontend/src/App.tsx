@@ -1,31 +1,34 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AppRoutes } from './router/AppRoutes';
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // Never retry on 403/401 — these are permission errors, not transient failures
-      retry: (failureCount, error: any) => {
-        const status = error?.response?.status;
-        if (status === 403 || status === 401) return false;
-        return failureCount < 1;
-      },
-      refetchOnWindowFocus: false,
-      staleTime: 1000 * 30,
-      // Never throw unhandled network errors to React rendering boundary
-      throwOnError: false,
-    },
-    mutations: {
-      // Don't auto-throw on mutations — let each mutation's onError handle it
-      throwOnError: false,
-    },
-  },
-});
+import { queryClient } from './lib/queryClient';
+import { useAuthStore } from './store/authStore';
 
 export const App: React.FC = () => {
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'campus-access-auth') {
+        queryClient.clear();
+        if (!e.newValue) {
+          useAuthStore.getState().logout();
+          return;
+        }
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (!parsed?.state?.isAuthenticated) {
+            useAuthStore.getState().logout();
+          }
+        } catch {
+          useAuthStore.getState().logout();
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>

@@ -6,7 +6,9 @@ import com.pict.gatesecurity.exception.BadRequestException;
 import com.pict.gatesecurity.service.AnalyticsService;
 import com.pict.gatesecurity.service.ExportService;
 import com.pict.gatesecurity.service.HostelOutpassService;
+import com.pict.gatesecurity.service.NotificationService;
 import com.pict.gatesecurity.service.ReportService;
+import com.pict.gatesecurity.service.StudentGatePassService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,15 +30,21 @@ class SortValidationControllerTest {
     @Mock private ExportService exportService;
     @Mock private AnalyticsService analyticsService;
     @Mock private HostelOutpassService hostelOutpassService;
+    @Mock private StudentGatePassService studentGatePassService;
+    @Mock private NotificationService notificationService;
 
     private ReportController reportController;
     private HostelOutpassController hostelOutpassController;
+    private StudentGatePassController studentGatePassController;
+    private NotificationController notificationController;
     private UserDetails testUser;
 
     @BeforeEach
     void setUp() {
         reportController = new ReportController(reportService, exportService, analyticsService);
         hostelOutpassController = new HostelOutpassController(hostelOutpassService);
+        studentGatePassController = new StudentGatePassController(studentGatePassService);
+        notificationController = new NotificationController(notificationService);
         testUser = User.withUsername("admin").password("pass").roles("ADMIN").build();
     }
 
@@ -94,5 +102,21 @@ class SortValidationControllerTest {
                 null, null, null, null, 0, 10, "unknownColumn", "DESC", testUser));
         assertThrows(BadRequestException.class, () -> hostelOutpassController.getOutpasses(
                 null, null, null, null, 0, 10, "", "DESC", testUser));
+    }
+
+    @Test
+    void studentGatePassAndNotificationControllers_validateSortBy() {
+        when(studentGatePassService.getPasses(any(), any(), any(), any(), any())).thenReturn(Page.empty());
+        when(notificationService.getNotifications(any(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
+
+        assertDoesNotThrow(() -> studentGatePassController.getPasses(
+                null, null, null, 0, 10, "studentPrn", "ASC", testUser));
+        assertThrows(BadRequestException.class, () -> studentGatePassController.getPasses(
+                null, null, null, 0, 10, "badColumn", "DESC", testUser));
+
+        assertDoesNotThrow(() -> notificationController.getNotifications(
+                null, null, null, null, null, 0, 10, "createdAt", "DESC"));
+        assertThrows(BadRequestException.class, () -> notificationController.getNotifications(
+                null, null, null, null, null, 0, 10, "message;DROP", "DESC"));
     }
 }

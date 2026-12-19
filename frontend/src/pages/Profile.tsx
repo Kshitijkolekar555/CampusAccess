@@ -81,16 +81,16 @@ export const Profile: React.FC = () => {
         <p style={{ fontFamily: 'Inter, sans-serif', fontSize: 12, color: 'var(--mute)', margin: 0 }}>Manage your credentials, contact details, and account password.</p>
       </div>
 
-      {/* Default Password Alert for Students */}
+      {/* Security Notice for Students */}
       {isDefaultPasswordWarning && (
         <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-md flex items-start gap-3">
           <Shield className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
           <div className="text-xs">
             <span className="font-semibold text-amber-700 dark:text-amber-400 block mb-0.5">
-              Default PRN Password Security Advisory
+              Password Security Notice
             </span>
             <p className="text-amber-900/80 dark:text-amber-200/80 m-0 leading-relaxed">
-              You are currently using your default college PRN as your password. Secure your account now by updating your password below.
+              Keep your account secure by using a strong custom password instead of your college PRN. You can update your password below at any time.
             </p>
           </div>
         </div>

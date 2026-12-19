@@ -10,6 +10,16 @@ export const api = axios.create({
   },
 });
 
+let refreshPromise: Promise<string> | null = null;
+
+const AUTH_SKIP_REFRESH_PATHS = [
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/register',
+  '/auth/student/',
+  '/auth/faculty/',
+];
+
 // Helper: build a silent empty-success response for 403/forbidden background queries
 const silentEmptyResponse = (originalRequest: any): AxiosResponse => ({
   data: { success: true, statusCode: 200, message: 'OK', data: null },
@@ -38,27 +48,38 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    const originalRequest = error.config || {};
     const status = error.response?.status;
+    const reqUrl: string = originalRequest.url || '';
 
-    // Silently absorb 403 on GET requests — guards will hit these due to role restrictions
-    // This prevents "Access denied" toasts from background data-fetch queries
-    if (status === 403 && originalRequest?.method?.toLowerCase() === 'get') {
+    // Silently absorb 403 on background GET polling except /gates (which provides its own fallback)
+    if (status === 403 && originalRequest?.method?.toLowerCase() === 'get' && !reqUrl.includes('/gates')) {
       return Promise.resolve(silentEmptyResponse(originalRequest));
     }
 
-    // Auto Refresh Token on 401
-    if (status === 401 && !originalRequest._retry) {
+    const skipRefresh = AUTH_SKIP_REFRESH_PATHS.some((p) => reqUrl.includes(p));
+
+    // Single-flight Auto Refresh Token on 401
+    if (status === 401 && !originalRequest._retry && !skipRefresh) {
       originalRequest._retry = true;
       const refreshToken = useAuthStore.getState().refreshToken;
 
       if (refreshToken) {
         try {
-          const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-            refreshToken,
-          });
-          const { accessToken, refreshToken: newRefresh } = res.data.data;
-          useAuthStore.getState().setTokens(accessToken, newRefresh);
+          if (!refreshPromise) {
+            refreshPromise = axios
+              .post(`${API_BASE_URL}/auth/refresh`, { refreshToken })
+              .then((res) => {
+                const { accessToken, refreshToken: newRefresh } = res.data.data;
+                useAuthStore.getState().setTokens(accessToken, newRefresh);
+                return accessToken as string;
+              })
+              .finally(() => {
+                refreshPromise = null;
+              });
+          }
+          const accessToken = await refreshPromise;
+          originalRequest.headers = originalRequest.headers || {};
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           return api(originalRequest);
         } catch (refreshErr) {

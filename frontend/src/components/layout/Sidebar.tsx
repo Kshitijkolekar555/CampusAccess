@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
+import { performLogout } from '../../lib/queryClient';
 import { UserRole } from '../../types';
 import {
   LayoutDashboard, Users, Car, Truck, GraduationCap, Home,
@@ -28,7 +29,7 @@ const menuItems: MenuItem[] = [
   { title: 'Vendors',          path: '/vendors',         icon: <Truck className="w-3.5 h-3.5" />,          roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'gate' },
   { title: 'Guards & Roster',  path: '/guards',          icon: <ShieldCheck className="w-3.5 h-3.5" />,    roles: ['ADMIN'], category: 'admin' },
   { title: 'Gates',            path: '/gates',           icon: <DoorClosed className="w-3.5 h-3.5" />,     roles: ['ADMIN'], category: 'admin' },
-  { title: 'Duty Shifts',      path: '/shifts',          icon: <Clock className="w-3.5 h-3.5" />,          roles: ['ADMIN'], category: 'admin' },
+  { title: 'Duty Shifts',      path: '/shifts',          icon: <Clock className="w-3.5 h-3.5" />,          roles: ['SECURITY_OFFICER','SECURITY_GUARD','GUARD','ADMIN'], category: 'admin' },
   { title: 'System Users',     path: '/users',           icon: <Users className="w-3.5 h-3.5" />,          roles: ['ADMIN'], category: 'admin' },
   { title: 'Notifications',    path: '/notifications',   icon: <Bell className="w-3.5 h-3.5" />,           roles: ['ADMIN'], category: 'admin' },
   { title: 'Profile',          path: '/profile',         icon: <UserIcon className="w-3.5 h-3.5" />,       category: 'admin' },
@@ -182,8 +183,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = false, onClose }) => 
             </div>
           </div>
           <button
-            onClick={() => {
-              logout();
+            type="button"
+            onClick={async () => {
+              await performLogout();
               navigate('/enter', { replace: true });
             }}
             title="Sign out of terminal"

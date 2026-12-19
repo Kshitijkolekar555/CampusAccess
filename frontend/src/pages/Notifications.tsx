@@ -24,6 +24,9 @@ export const Notifications: React.FC = () => {
       toast.success('Notification resend triggered!');
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to resend notification');
+    },
   });
 
   const deleteMutation = useMutation({
@@ -31,6 +34,9 @@ export const Notifications: React.FC = () => {
     onSuccess: () => {
       toast.success('Notification removed');
       queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to remove notification');
     },
   });
 

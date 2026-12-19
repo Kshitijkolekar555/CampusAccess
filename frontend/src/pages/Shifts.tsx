@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '../store/authStore';
 import { guardApi } from '../api/guards';
 import { gateApi } from '../api/gates';
 import { Shift, ShiftLog } from '../types';
@@ -14,27 +15,38 @@ import { toast } from 'sonner';
 
 export const Shifts: React.FC = () => {
   const queryClient = useQueryClient();
+  const { user } = useAuthStore();
+  const historyStorageKey = `campus_access_shift_history_${user?.id || 'anon'}`;
   const [selectedGateId, setSelectedGateId] = useState(1);
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [logDescription, setLogDescription] = useState('');
   const [logType, setLogType] = useState('GENERAL');
 
-  // Local Storage state fallback for instantaneous shift history sync
+  // Local Storage state fallback scoped per user ID for shift history sync
   const [localHistory, setLocalHistory] = useState<Shift[]>(() => {
     try {
-      const saved = localStorage.getItem('campus_access_shift_history');
+      const saved = localStorage.getItem(historyStorageKey);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
   });
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(historyStorageKey);
+      setLocalHistory(saved ? JSON.parse(saved) : []);
+    } catch {
+      setLocalHistory([]);
+    }
+  }, [historyStorageKey]);
+
   const saveToLocalHistory = (shift: Shift) => {
     setLocalHistory((prev) => {
       const filtered = prev.filter((s) => s.id !== shift.id);
       const updated = [shift, ...filtered];
       try {
-        localStorage.setItem('campus_access_shift_history', JSON.stringify(updated));
+        localStorage.setItem(historyStorageKey, JSON.stringify(updated));
       } catch {
         // ignore
       }
@@ -44,7 +56,7 @@ export const Shifts: React.FC = () => {
 
   // Query Current Active Shift
   const { data: currentShift, isLoading: loadingShift } = useQuery({
-    queryKey: ['current-shift'],
+    queryKey: ['current-shift', user?.id],
     queryFn: guardApi.getCurrentShift,
     retry: false,
   });
@@ -58,7 +70,7 @@ export const Shifts: React.FC = () => {
 
   // Query Shift Logs
   const { data: logsPage } = useQuery({
-    queryKey: ['shift-logs', currentShift?.id],
+    queryKey: ['shift-logs', user?.id, currentShift?.id],
     queryFn: () => guardApi.getShiftLogs(currentShift!.id),
     enabled: !!currentShift?.id,
     retry: false,
@@ -66,7 +78,7 @@ export const Shifts: React.FC = () => {
 
   // Query Shift History from Backend API
   const { data: shiftHistory } = useQuery({
-    queryKey: ['shift-history'],
+    queryKey: ['shift-history', user?.id],
     queryFn: () => guardApi.getShiftHistory({ page: 0, size: 20 }),
     retry: false,
   });
@@ -99,7 +111,7 @@ export const Shifts: React.FC = () => {
       if (newShift) {
         saveToLocalHistory(newShift);
       }
-      queryClient.setQueryData(['current-shift'], newShift);
+      queryClient.setQueryData(['current-shift', user?.id], newShift);
       queryClient.invalidateQueries({ queryKey: ['current-shift'] });
       queryClient.invalidateQueries({ queryKey: ['shift-history'] });
     },
@@ -122,7 +134,7 @@ export const Shifts: React.FC = () => {
           status: 'COMPLETED' as any,
         });
       }
-      queryClient.setQueryData(['current-shift'], null);
+      queryClient.setQueryData(['current-shift', user?.id], null);
       queryClient.invalidateQueries({ queryKey: ['current-shift'] });
       queryClient.invalidateQueries({ queryKey: ['shift-history'] });
     },
@@ -139,6 +151,9 @@ export const Shifts: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['shift-logs'] });
       setIsLogModalOpen(false);
       setLogDescription('');
+    },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to log shift activity');
     },
   });
 

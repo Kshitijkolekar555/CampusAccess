@@ -5,6 +5,7 @@ import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.studentpass.*;
 import com.pict.gatesecurity.entity.enums.PassStatus;
 import com.pict.gatesecurity.service.StudentGatePassService;
+import com.pict.gatesecurity.util.ValidationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,6 +28,11 @@ import org.springframework.web.bind.annotation.*;
 public class StudentGatePassController {
 
     private final StudentGatePassService studentGatePassService;
+
+    private static final java.util.Set<String> ALLOWED_SORT_FIELDS = java.util.Set.of(
+            "id", "studentName", "studentPrn", "studentDepartment", "status",
+            "departureTime", "expectedReturnTime", "actualReturnTime", "createdAt"
+    );
 
     @PostMapping
     @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN', 'HOSTEL_WARDEN', 'STUDENT')")
@@ -94,7 +100,7 @@ public class StudentGatePassController {
             @RequestParam(defaultValue = "DESC") String sortDir,
             @AuthenticationPrincipal UserDetails userDetails) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<StudentGatePassResponse> passPage = studentGatePassService.getPasses(query, studentPrn, status, pageable, userDetails.getUsername());

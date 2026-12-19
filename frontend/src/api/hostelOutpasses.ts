@@ -8,7 +8,11 @@ export const hostelOutpassApi = {
   },
 
   approveOutpass: async (outpassId: number, data: { approved: boolean; wardenRemarks?: string; rejectionReason?: string }) => {
-    const res = await api.put<ApiResponse<HostelOutpass>>(`/hostel-outpasses/${outpassId}/approve`, data);
+    const res = await api.put<ApiResponse<HostelOutpass>>(`/hostel-outpasses/${outpassId}/approve`, {
+      approved: data.approved,
+      remarks: data.wardenRemarks,
+      rejectionReason: data.rejectionReason,
+    });
     return res.data.data;
   },
 

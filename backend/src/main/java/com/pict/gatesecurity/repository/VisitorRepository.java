@@ -26,6 +26,9 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long>, JpaSpec
 
     Optional<Visitor> findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(String mobile);
 
+    Optional<Visitor> findFirstByMobileAndStatusNotInAndTimeOutIsNullOrderByTimeInDesc(
+            String mobile, java.util.Collection<com.pict.gatesecurity.entity.enums.PassStatus> excludedStatuses);
+
     Optional<Visitor> findFirstByMobileOrderByTimeInDesc(String mobile);
 
     Optional<Visitor> findFirstByMobileOrderByIdDesc(String mobile);

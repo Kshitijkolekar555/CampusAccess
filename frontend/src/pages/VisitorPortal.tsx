@@ -11,6 +11,7 @@ import { visitorApi } from '../api/visitors';
 import { VisitorWebcamModal } from '../components/visitor/VisitorWebcamModal';
 import type { VisitorRecognitionResponse } from '../types';
 import facultiesData from '../data/faculties.json';
+import { normalizePhone } from '../utils/validation';
 
 /* ── colour tokens ────────────────────────────────────────────────────────── */
 const C = {
@@ -149,7 +150,8 @@ export const VisitorPortal: React.FC = () => {
     );
     if (matched) {
       if (matched.department) {
-        setHostDept(matched.department);
+        const allowedDepts = new Set(['IT', 'CE', 'ENTC', 'ECE', 'AIDS', 'ADMIN']);
+        setHostDept(allowedDepts.has(matched.department) ? matched.department : 'ADMIN');
       }
       setHostType('FACULTY');
     }
@@ -202,8 +204,9 @@ export const VisitorPortal: React.FC = () => {
       toast.error('Please fill all required fields (Name, Mobile, Purpose)');
       return;
     }
+    const cleanPhone = normalizePhone(mobile);
     const mobileRe = /^[6-9]\d{9}$/;
-    if (!mobileRe.test(mobile.replace(/\s/g, ''))) {
+    if (!mobileRe.test(cleanPhone)) {
       toast.error('Please enter a valid 10-digit Indian mobile number');
       return;
     }
@@ -213,7 +216,7 @@ export const VisitorPortal: React.FC = () => {
       const cleanVehicle = vehicle.trim().toUpperCase().replace(/[\s\-]/g, '');
       const visitorData = {
         name:            name.trim(),
-        mobile:          mobile.trim().replace(/\D/g, ''),
+        mobile:          cleanPhone,
         purpose:         purpose.trim(),
         hostName:        hostName.trim() || 'General Inquiry',
         hostType:        hostType || 'OTHER',
@@ -388,6 +391,7 @@ export const VisitorPortal: React.FC = () => {
                   <VisitorWebcamModal
                     isOpen={true}
                     inline={true}
+                    allowMobileLookup={false}
                     onClose={() => navigate('/enter')}
                     onRecognized={handleVisitorRecognized}
                     onRegisterNew={handleVisitorRegisterNew}

@@ -52,7 +52,7 @@ export const StudentPasses: React.FC = () => {
     isRefetching: isGatePassRefetching,
     refetch: refetchGatePasses,
   } = useQuery({
-    queryKey: ['student-passes', page, effectivePrn],
+    queryKey: ['student-passes', user?.id, page, effectivePrn],
     queryFn: () => studentPassApi.getPasses({ 
       page, 
       size: 15,
@@ -68,7 +68,7 @@ export const StudentPasses: React.FC = () => {
     isRefetching: isHostelRefetching,
     refetch: refetchHostelOutpasses,
   } = useQuery({
-    queryKey: ['hostel-outpasses-for-student-passes', page, effectivePrn],
+    queryKey: ['hostel-outpasses-for-student-passes', user?.id, page, effectivePrn],
     queryFn: () => hostelOutpassApi.getOutpasses({
       page,
       size: 15,
@@ -175,9 +175,16 @@ export const StudentPasses: React.FC = () => {
     }));
   }, [user, unifiedPasses]);
 
+  const canOperateGates =
+    user?.role === 'ADMIN' ||
+    user?.role === 'SECURITY_OFFICER' ||
+    user?.role === 'SECURITY_GUARD' ||
+    user?.role === 'GUARD';
+
   const { data: gates } = useQuery({
     queryKey: ['gates'],
     queryFn: () => gateApi.getAllGates(true),
+    enabled: canOperateGates,
   });
 
   // Mutations
@@ -228,10 +235,11 @@ export const StudentPasses: React.FC = () => {
 
   const exitMutation = useMutation({
     mutationFn: async (pass: UnifiedPass) => {
+      const gateId = gates?.[0]?.id || 1;
       if (pass.passType === 'HOSTEL_OUTPASS') {
-        return hostelOutpassApi.recordGateExit(pass.id, 1);
+        return hostelOutpassApi.recordGateExit(pass.id, gateId);
       }
-      return studentPassApi.recordGateExit(pass.id, 1);
+      return studentPassApi.recordGateExit(pass.id, gateId);
     },
     onSuccess: () => {
       toast.success('Gate exit recorded!');
@@ -323,8 +331,17 @@ export const StudentPasses: React.FC = () => {
     {
       header: 'Actions',
       render: (p) => {
-        const canReview = user?.role !== 'STUDENT';
-        const canRecordExit = user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'ADMIN' || user?.role === 'SECURITY_OFFICER';
+        const canReview =
+          user?.role === 'ADMIN' ||
+          user?.role === 'SECURITY_GUARD' ||
+          user?.role === 'GUARD' ||
+          user?.role === 'SECURITY_OFFICER' ||
+          user?.role === 'HOSTEL_WARDEN';
+        const canRecordExit =
+          user?.role === 'SECURITY_GUARD' ||
+          user?.role === 'GUARD' ||
+          user?.role === 'ADMIN' ||
+          user?.role === 'SECURITY_OFFICER';
 
         return (
           <div className="flex flex-wrap items-center gap-2">
@@ -457,6 +474,14 @@ export const StudentPasses: React.FC = () => {
 
       <DataTable columns={columns} data={unifiedPasses} isLoading={isLoading} />
 
+      <Pagination
+        currentPage={page}
+        totalPages={Math.max(gatePassData?.totalPages ?? 0, hostelOutpassData?.totalPages ?? 0)}
+        totalElements={Math.max(gatePassData?.totalElements ?? 0, hostelOutpassData?.totalElements ?? 0)}
+        pageSize={15}
+        onPageChange={setPage}
+      />
+
       {/* Create Modal */}
       <Modal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} title="Issue Student Gate Pass Request">
         <form
@@ -490,7 +515,7 @@ export const StudentPasses: React.FC = () => {
           <Input label="Purpose" required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} />
           <Input label="Destination" required value={form.destination} onChange={(e) => setForm({ ...form, destination: e.target.value })} />
           <div className="flex justify-end gap-3 pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-            <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={createMutation.isPending}>Submit Pass</Button>
           </div>
         </form>

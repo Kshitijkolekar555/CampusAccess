@@ -32,8 +32,8 @@ export const Vendors: React.FC = () => {
   const [form, setForm] = useState(initialForm);
 
   const [visitGateId, setVisitGateId] = useState(1);
-  const [workerCount, setWorkerCount] = useState(1);
   const [visitPurpose, setVisitPurpose] = useState('');
+  const [entryNote, setEntryNote] = useState('');
 
   // Queries
   const { data: vendorPage, isLoading: loadingVendors } = useQuery({
@@ -148,8 +148,8 @@ export const Vendors: React.FC = () => {
       accessor: 'gateName',
     },
     {
-      header: 'Workers',
-      accessor: 'workerCount',
+      header: 'Purpose',
+      render: (v) => <span className="text-xs text-slate-600">{v.purpose || 'Campus Visit'}</span>,
     },
     {
       header: 'Entry Time',
@@ -251,7 +251,7 @@ export const Vendors: React.FC = () => {
           <Input label="Department" value={form.assignedDepartment} onChange={(e) => setForm({ ...form, assignedDepartment: e.target.value })} />
           <Input label="Work Description" value={form.workDescription} onChange={(e) => setForm({ ...form, workDescription: e.target.value })} />
           <div className="flex justify-end gap-3 pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-            <Button variant="outline" onClick={() => setIsRegisterOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setIsRegisterOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={registerMutation.isPending}>Save Vendor</Button>
           </div>
         </form>
@@ -260,13 +260,14 @@ export const Vendors: React.FC = () => {
       <Modal isOpen={!!entryVendor} onClose={() => setEntryVendor(null)} title="Log Vendor Campus Entry" maxWidth="sm">
         <div className="space-y-4">
           <Input label="Purpose of Visit" placeholder="Maintenance, Material..." value={visitPurpose} onChange={(e) => setVisitPurpose(e.target.value)} />
-          <Input label="Worker Count" type="number" min={1} value={workerCount} onChange={(e) => setWorkerCount(Number(e.target.value))} />
+          <Input label="Entry Note (Optional)" placeholder="Remarks or vehicle info..." value={entryNote} onChange={(e) => setEntryNote(e.target.value)} />
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setEntryVendor(null)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setEntryVendor(null)}>Cancel</Button>
             <Button
+              type="button"
               variant="primary"
               isLoading={entryMutation.isPending}
-              onClick={() => entryVendor && entryMutation.mutate({ vendorId: entryVendor.id, payload: { gateId: visitGateId, workerCount, purpose: visitPurpose } })}
+              onClick={() => entryVendor && entryMutation.mutate({ vendorId: entryVendor.id, payload: { gateId: visitGateId, purpose: visitPurpose.trim() || undefined, entryNote: entryNote.trim() || undefined } })}
             >
               Confirm Entry
             </Button>

@@ -421,7 +421,8 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    @Cacheable(value = CacheConfig.CACHE_DAILY_TRENDS, key = "#fromDate.toString() + '_' + #toDate.toString()")
+    @Cacheable(value = CacheConfig.CACHE_DAILY_TRENDS,
+            key = "(#fromDate != null ? #fromDate.toString() : 'default') + '_' + (#toDate != null ? #toDate.toString() : 'default')")
     public DailyTrendResponse getDailyTrends(LocalDate fromDate, LocalDate toDate) {
         LocalDate from = fromDate != null ? fromDate : LocalDate.now().minusDays(30);
         LocalDate to = toDate != null ? toDate : LocalDate.now();
@@ -467,7 +468,8 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    @Cacheable(value = CacheConfig.CACHE_WEEKLY_TRENDS, key = "#fromDate.toString() + '_' + #toDate.toString()")
+    @Cacheable(value = CacheConfig.CACHE_WEEKLY_TRENDS,
+            key = "(#fromDate != null ? #fromDate.toString() : 'default') + '_' + (#toDate != null ? #toDate.toString() : 'default')")
     public List<TrendPoint> getWeeklyTrends(LocalDate fromDate, LocalDate toDate) {
         LocalDate from = fromDate != null ? fromDate : LocalDate.now().minusWeeks(12);
         LocalDate to = toDate != null ? toDate : LocalDate.now();
@@ -499,7 +501,8 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     @Override
-    @Cacheable(value = CacheConfig.CACHE_MONTHLY_TRENDS, key = "#fromDate.toString() + '_' + #toDate.toString()")
+    @Cacheable(value = CacheConfig.CACHE_MONTHLY_TRENDS,
+            key = "(#fromDate != null ? #fromDate.toString() : 'default') + '_' + (#toDate != null ? #toDate.toString() : 'default')")
     public List<TrendPoint> getMonthlyTrends(LocalDate fromDate, LocalDate toDate) {
         LocalDate from = fromDate != null ? fromDate : LocalDate.now().minusMonths(12);
         LocalDate to = toDate != null ? toDate : LocalDate.now();

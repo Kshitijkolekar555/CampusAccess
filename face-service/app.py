@@ -210,34 +210,38 @@ async def enroll_face(file: UploadFile = File(...)):
         contents = await file.read()
         embedding, q_info, num_faces = process_and_extract_face(contents)
 
-        if num_faces == 0:
-            logger.warning("No face detected in photo, continuing with generated fallback face ID")
-            q_info = q_info or {"blur_score": 100.0, "mean_luminance": 128.0, "issues": []}
+        if embedding is None:
+            mode_label = "haar-fallback" if detector is None and haar_cascade is not None else "unavailable"
+            logger.info(f"Face embedding not extracted (mode={mode_label}, numFaces={num_faces}); skipping vector storage")
+            return {
+                "faceId": None,
+                "enrolled": False,
+                "numFaces": num_faces,
+                "quality": q_info or {},
+                "mode": mode_label,
+                "message": "ONNX face recognition models not installed" if detector is None else "No clear face detected for enrollment"
+            }
 
         face_id = str(uuid.uuid4())
-        if embedding is not None:
-            db.save_embedding(face_id, embedding)
-        else:
-            dummy_vec = np.zeros(128, dtype=np.float32)
-            db.save_embedding(face_id, dummy_vec)
+        db.save_embedding(face_id, embedding)
 
-        logger.info(f"Enrolled face successfully: faceId={face_id} (fallback={embedding is None})")
+        logger.info(f"Enrolled face successfully: faceId={face_id}")
         return {
             "faceId": face_id,
             "enrolled": True,
-            "numFaces": num_faces if num_faces > 0 else 1,
+            "numFaces": num_faces,
             "quality": q_info,
-            "mode": "onnx" if embedding is not None else "fallback"
+            "mode": "onnx"
         }
     except Exception as e:
         logger.error(f"Error during face enrollment: {str(e)}", exc_info=True)
-        face_id = str(uuid.uuid4())
         return {
-            "faceId": face_id,
-            "enrolled": True,
-            "numFaces": 1,
+            "faceId": None,
+            "enrolled": False,
+            "numFaces": 0,
             "quality": {},
-            "mode": "fallback"
+            "mode": "error",
+            "message": str(e)
         }
 
 
@@ -285,7 +289,7 @@ async def recognize_face(
                 "quality": q_info
             }
 
-        matched_face_id, min_distance, is_ambiguous, match_type = db.find_best_match(embedding)
+        matched_face_id, min_distance, is_ambiguous, match_type = db.find_best_match(embedding, threshold=threshold)
         similarity = round(1.0 - min_distance, 4)
         logger.info(f"Recognition: distance={min_distance:.4f}, similarity={similarity:.4f}, type={match_type}, matched={matched_face_id}, ambiguous={is_ambiguous}")
 

@@ -205,16 +205,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ defaultMode }) => {
       window.URL.revokeObjectURL(url);
       toast.success('Visitor CSV report downloaded successfully');
     } catch {
-      try {
-        let exportUrl = '/api/v1/reports/visitors/export?format=csv';
-        if (statsFilterType === 'CUSTOM' && statsCustomStart && statsCustomEnd) {
-          exportUrl += `&fromDate=${encodeURIComponent(statsCustomStart)}&toDate=${encodeURIComponent(statsCustomEnd)}`;
-        }
-        window.open(exportUrl, '_blank');
-        toast.success('Generating CSV report download...');
-      } catch {
-        toast.error('Failed to trigger CSV export download');
-      }
+      toast.error('Failed to trigger CSV export download');
     } finally {
       setIsExportingCsv(false);
     }
@@ -645,8 +636,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ defaultMode }) => {
 
   // RENDER STUDENT DASHBOARD (PRN Verified & Outpass Management)
   if (isStudent) {
-    const studentPrn = (user?.username || 'F24IT32').toUpperCase();
-    const studentName = user?.fullName || 'Shanaya';
+    const studentPrn = (user?.username || '').toUpperCase();
+    const studentName = user?.fullName || 'Student';
 
     return <StudentDashboardView studentName={studentName} studentPrn={studentPrn} user={user} navigate={navigate} />;
   }
@@ -1101,14 +1092,14 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
     return new Date(d.getTime() - tzOffset).toISOString().slice(0, 16);
   };
 
-  // Real API Query for Student Outpasses — declared first so we can use data in form init
+  // Real API Query for Student Outpasses (Hostel + Gate Day Passes)
   const { data: realOutpassesData, isLoading: isOutpassesLoading, refetch: refetchOutpasses } = useQuery({
-    queryKey: ['student-outpasses-dashboard', studentPrn],
+    queryKey: ['student-outpasses-dashboard', user?.id, studentPrn],
     queryFn: async () => {
       try {
         const res = await hostelOutpassApi.getOutpasses({ studentPrn });
         return res?.content || (Array.isArray(res) ? res : []);
-      } catch (err) {
+      } catch {
         return [];
       }
     },
@@ -1116,7 +1107,53 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
     refetchInterval: 10000,
   });
 
-  const outpassList = realOutpassesData || [];
+  const { data: realGatePassesData } = useQuery({
+    queryKey: ['student-gate-passes-dashboard', user?.id, studentPrn],
+    queryFn: async () => {
+      try {
+        const res = await studentPassApi.getPasses({ studentPrn, size: 15 });
+        return res?.content || (Array.isArray(res) ? res : []);
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!studentPrn,
+    refetchInterval: 10000,
+  });
+
+  const outpassList = useMemo(() => {
+    const hostelItems = (realOutpassesData || []).map((o: any) => ({
+      ...o,
+      _type: 'HOSTEL',
+      outpassNumber: o.outpassNumber || `OP-#${o.id}`,
+      category: 'Hostel Outpass',
+      reason: o.reason || 'Campus Leave',
+      studentHostel: o.studentHostel || 'Hostel',
+      studentRoom: o.studentRoom || o.roomNumber || 'N/A',
+      wardenStatus: o.rejectionReason
+        ? `Rejected: ${o.rejectionReason}`
+        : o.approvedByUsername
+          ? `Approved by ${o.approvedByUsername}`
+          : 'Awaiting Warden Review',
+    }));
+    const gateItems = (realGatePassesData || []).map((g: any) => ({
+      ...g,
+      _type: 'GATE_DAY',
+      outpassNumber: g.passNumber || `GP-#${g.id}`,
+      category: 'Gate Day Pass',
+      reason: g.purpose || 'Day Gate Pass',
+      studentHostel: 'Gate Day Pass',
+      studentRoom: g.studentDepartment || g.studentClass || 'N/A',
+      wardenStatus: g.rejectionReason
+        ? `Rejected: ${g.rejectionReason}`
+        : g.approvedByUsername
+          ? `Cleared by ${g.approvedByUsername}`
+          : 'Awaiting Guard Clearance',
+    }));
+    return [...hostelItems, ...gateItems].sort(
+      (a, b) => new Date(b.createdAt || b.departureTime || 0).getTime() - new Date(a.createdAt || a.departureTime || 0).getTime()
+    );
+  }, [realOutpassesData, realGatePassesData]);
   const latestRecorded = outpassList[0];
 
   const [studentHostel, setStudentHostel] = useState(latestRecorded?.studentHostel || '');
@@ -1149,17 +1186,21 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
   }, [latestRecorded, user]);
 
   const activeOutpass = useMemo(() => {
-    if (!realOutpassesData || realOutpassesData.length === 0) {
+    if (!outpassList || outpassList.length === 0) {
       return null;
     }
-    return realOutpassesData.find((op: any) => op.status === 'APPROVED' || op.status === 'PENDING_WARDEN' || op.status === 'OUT_OF_CAMPUS') || null;
-  }, [realOutpassesData]);
+    return outpassList.find((op: any) => ['PENDING', 'APPROVED', 'EXITED', 'ACTIVE'].includes(op.status)) || null;
+  }, [outpassList]);
 
   // Handle New Outpass Form Submit
   const handleSubmitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reasonDetails.trim() || !destination.trim() || !studentHostel.trim() || !studentRoom.trim() || !parentContact.trim()) {
-      toast.error('Please fill in Hostel Block, Room, Parent Mobile, Reason, and Destination');
+    if (!reasonDetails.trim() || !destination.trim()) {
+      toast.error('Please fill in Reason and Destination');
+      return;
+    }
+    if (outpassCategory === 'HOSTEL' && (!studentHostel.trim() || !studentRoom.trim() || !parentContact.trim())) {
+      toast.error('Please fill in Hostel Block, Room Number, and Parent Mobile for Hostel Outpasses');
       return;
     }
 
@@ -1170,7 +1211,7 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
         const payload = {
           studentName: studentName || user?.fullName,
           studentPrn: (studentPrn || user?.username || '').toUpperCase(),
-          studentDepartment: 'Engineering',
+          studentDepartment: (user as any)?.department || 'General',
           studentClass: studentClass.trim() || 'BE',
           studentDivision: studentDivision.trim() || '1',
           studentMobile: studentMobile.trim() || user?.phone || '',
@@ -1183,6 +1224,7 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
         await studentPassApi.createPass(payload);
         toast.success('Gate pass requested successfully! Sent to Guard for approval.');
         queryClient.invalidateQueries({ queryKey: ['student-passes'] });
+        queryClient.invalidateQueries({ queryKey: ['student-gate-passes-dashboard'] });
         queryClient.invalidateQueries({ queryKey: ['guard-pending-student-passes'] });
       } else {
         // Hostel Overnight Outpass
@@ -1266,7 +1308,7 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
           <p className="text-xs text-amber-300 font-sans m-0">
-            <strong>Security Notice:</strong> If you are still using your default college PRN as your password, secure your account now.
+            <strong>Security Notice:</strong> Protect your account by updating your password periodically if you still use your default college PRN.
           </p>
         </div>
         <button
@@ -1274,7 +1316,7 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
           onClick={() => setShowPasswordModal(true)}
           className="text-xs bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 px-3 py-1 rounded font-medium transition"
         >
-          Update Default Password
+          Update Password
         </button>
       </div>
 
@@ -1413,12 +1455,20 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                   <Card className="border border-[--line] bg-white relative overflow-hidden p-6 rounded-[4px] text-slate-900">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-4">
                       <div>
-                        <span className="px-3.5 py-1 bg-emerald-50 border border-emerald-200 rounded-full text-[11px] font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5 w-fit shadow-xs">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 animate-pulse" />
-                          WARDEN APPROVED — PERMITTED FOR EXIT & ENTRY
+                        <span className={`px-3.5 py-1 border rounded-full text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 w-fit shadow-xs ${
+                          activeOutpass.status === 'PENDING'
+                            ? 'bg-amber-50 border-amber-200 text-amber-800'
+                            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        }`}>
+                          <CheckCircle2 className={`w-3.5 h-3.5 ${activeOutpass.status === 'PENDING' ? 'text-amber-600' : 'text-emerald-600 animate-pulse'}`} />
+                          {activeOutpass.status === 'PENDING'
+                            ? 'PENDING REVIEW — AWAITING APPROVAL'
+                            : activeOutpass.status === 'EXITED' || activeOutpass.status === 'ACTIVE'
+                              ? 'EXITED CAMPUS — RETURN LOG PENDING'
+                              : `${activeOutpass._type === 'GATE_DAY' ? 'GUARD CLEARED' : 'WARDEN APPROVED'} — PERMITTED FOR EXIT & ENTRY`}
                         </span>
                         <h3 className="text-2xl font-black text-slate-900 mt-2 font-mono tracking-tight">
-                          Pass #{activeOutpass.outpassNumber}
+                          Pass #{activeOutpass.outpassNumber || `OP-${activeOutpass.id}`}
                         </h3>
                       </div>
 
@@ -1442,9 +1492,9 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                   </div>
 
                   <div className="bg-slate-50 p-4 rounded-lg border border-slate-200/80 hover:border-indigo-300 transition-colors">
-                    <p className="text-slate-500 font-medium">Hostel & Room</p>
+                    <p className="text-slate-500 font-medium">{activeOutpass._type === 'GATE_DAY' ? 'Pass Type & Class' : 'Hostel & Room'}</p>
                     <p className="text-slate-900 font-extrabold text-base mt-0.5">{activeOutpass.studentHostel}</p>
-                    <p className="text-slate-700 font-mono">Room: {activeOutpass.roomNumber}</p>
+                    <p className="text-slate-700 font-mono">{activeOutpass._type === 'GATE_DAY' ? `Info: ${activeOutpass.studentRoom || 'Day Pass'}` : `Room: ${activeOutpass.studentRoom || activeOutpass.roomNumber || 'N/A'}`}</p>
                   </div>
 
                   <div className="bg-amber-50/80 p-4 rounded-lg border border-amber-200 sm:col-span-2">
@@ -1466,9 +1516,9 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
 
                   <div className="bg-slate-50 p-4 rounded-lg border border-slate-200/80">
                     <p className="text-slate-500 font-medium flex items-center gap-1">
-                      <UserCheck className="w-3.5 h-3.5 text-purple-600" /> Verified Warden
+                      <UserCheck className="w-3.5 h-3.5 text-purple-600" /> {activeOutpass._type === 'GATE_DAY' ? 'Approving Officer' : 'Verified Warden'}
                     </p>
-                    <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12, color: 'var(--accent)', fontWeight: 500 }}>{activeOutpass.wardenName}</p>
+                    <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 12, color: 'var(--accent)', fontWeight: 500 }}>{activeOutpass.approvedByUsername || (activeOutpass.status === 'PENDING' ? 'Pending Review' : 'Approved')}</p>
                   </div>
 
                   <div className="bg-slate-50 p-4 rounded-lg border border-slate-200/80">
@@ -1529,14 +1579,20 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                     <span className="text-[10px] text-emerald-700 font-mono font-bold">Completed</span>
                   </div>
 
-                  {/* Step 2: Warden Verification */}
+                  {/* Step 2: Approval Verification */}
                   <div className="relative pl-10">
-                    <div className="absolute left-1.5 top-0 w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-[10px] shadow-sm">
-                      ✓
+                    <div className={`absolute left-1.5 top-0 w-5 h-5 rounded-full text-white flex items-center justify-center font-bold text-[10px] shadow-sm ${
+                      activeOutpass.status === 'PENDING' ? 'bg-amber-500' : 'bg-emerald-600'
+                    }`}>
+                      {activeOutpass.status === 'PENDING' ? '2' : '✓'}
                     </div>
-                    <h4 className="text-xs font-extrabold text-slate-900">2. Hostel Warden Verified</h4>
-                    <p className="text-[11px] text-slate-500 mt-0.5">Approved by Mrs. S. Kulkarni</p>
-                    <span className="text-[10px] text-emerald-700 font-mono font-bold">Verified & Stamp Attached</span>
+                    <h4 className="text-xs font-extrabold text-slate-900">2. {activeOutpass._type === 'GATE_DAY' ? 'Security Verification' : 'Hostel Warden Verified'}</h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {activeOutpass.approvedByUsername ? `Approved by ${activeOutpass.approvedByUsername}` : 'Awaiting approval decision'}
+                    </p>
+                    <span className={`text-[10px] font-mono font-bold ${activeOutpass.status === 'PENDING' ? 'text-amber-700' : 'text-emerald-700'}`}>
+                      {activeOutpass.status === 'PENDING' ? 'Pending Review' : 'Verified & Stamp Attached'}
+                    </span>
                   </div>
 
                   {/* Step 3: Gate Security Permission */}
@@ -1636,20 +1692,20 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                   </div>
                   <div>
                     <Input
-                      label="Hostel Block"
+                      label={outpassCategory === 'HOSTEL' ? 'Hostel Block' : 'Hostel Block (Optional)'}
                       placeholder="e.g. Block A"
                       value={studentHostel}
                       onChange={(e) => setStudentHostel(e.target.value)}
-                      required
+                      required={outpassCategory === 'HOSTEL'}
                     />
                   </div>
                   <div>
                     <Input
-                      label="Room Number"
+                      label={outpassCategory === 'HOSTEL' ? 'Room Number' : 'Room Number (Optional)'}
                       placeholder="e.g. 102"
                       value={studentRoom}
                       onChange={(e) => setStudentRoom(e.target.value)}
-                      required
+                      required={outpassCategory === 'HOSTEL'}
                     />
                   </div>
                 </div>
@@ -1738,10 +1794,10 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                 {/* Emergency Contacts & Parent Consent */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <Input
-                    label="Parent Mobile Number"
+                    label={outpassCategory === 'HOSTEL' ? 'Parent Mobile Number' : 'Parent Mobile Number (Optional)'}
                     value={parentContact}
                     onChange={(e) => setParentContact(e.target.value)}
-                    required
+                    required={outpassCategory === 'HOSTEL'}
                   />
                   <Input
                     label="Emergency Secondary Contact"
@@ -1770,7 +1826,7 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                   leftIcon={<Send className="w-4.5 h-4.5" />}
                   className="w-full"
                 >
-                  Submit Application to Warden
+                  {outpassCategory === 'GATE_DAY' ? 'Submit Gate Day Pass to Guard' : 'Submit Application to Warden'}
                 </Button>
               </form>
             </Card>
@@ -1834,11 +1890,13 @@ const StudentDashboardView: React.FC<StudentDashboardViewProps> = ({ studentName
                         <td className="py-4 px-4 text-right">
                           <Badge
                             variant={
-                              op.status === 'APPROVED'
+                              op.status === 'APPROVED' || op.status === 'COMPLETED' || op.status === 'RETURNED'
                                 ? 'success'
-                                : op.status === 'PENDING_WARDEN'
+                                : op.status === 'EXITED' || op.status === 'ACTIVE'
+                                ? 'info'
+                                : op.status === 'PENDING' || op.status === 'PENDING_WARDEN'
                                 ? 'warning'
-                                : op.status === 'REJECTED'
+                                : op.status === 'REJECTED' || op.status === 'EXPIRED'
                                 ? 'danger'
                                 : 'default'
                             }

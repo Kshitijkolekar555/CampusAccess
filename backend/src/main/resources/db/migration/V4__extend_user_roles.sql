@@ -17,5 +17,10 @@ ALTER TABLE users
         'SECURITY_GUARD',
         'HOSTEL_WARDEN',
         'CANTEEN_MANAGER',
-        'VISITOR'
+        'VISITOR',
+        'STUDENT',
+        'STAFF',
+        'FACULTY',
+        'HOD',
+        'OTHER'
     ) NOT NULL;

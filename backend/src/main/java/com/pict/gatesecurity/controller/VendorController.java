@@ -4,6 +4,7 @@ import com.pict.gatesecurity.common.ApiResponse;
 import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.vendor.*;
 import com.pict.gatesecurity.service.VendorService;
+import com.pict.gatesecurity.util.ValidationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -26,6 +27,13 @@ import org.springframework.web.bind.annotation.*;
 public class VendorController {
 
     private final VendorService vendorService;
+
+    private static final java.util.Set<String> ALLOWED_VENDOR_SORT_FIELDS = java.util.Set.of(
+            "id", "companyName", "contactPerson", "isBlacklisted", "createdAt"
+    );
+    private static final java.util.Set<String> ALLOWED_VISIT_SORT_FIELDS = java.util.Set.of(
+            "id", "entryTime", "exitTime", "createdAt"
+    );
 
     @PostMapping("/register")
     @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
@@ -79,7 +87,7 @@ public class VendorController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_VENDOR_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
         Page<VendorResponse> vendorPage = vendorService.getVendors(query, isBlacklisted, pageable);
         return ResponseEntity.ok(ApiResponse.success(PageResponse.from(vendorPage)));
@@ -96,7 +104,7 @@ public class VendorController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "entryTime") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_VISIT_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
         Page<VendorVisitResponse> visitPage = vendorService.getVisits(vendorId, gateId, isInside, pageable);
         return ResponseEntity.ok(ApiResponse.success(PageResponse.from(visitPage)));

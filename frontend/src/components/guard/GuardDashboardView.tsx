@@ -565,7 +565,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
         mobile: vFormMobile.trim(),
         purpose: vFormPurpose.trim(),
         hostName: vFormHost.trim() || 'General Inquiry',
-        hostType: 'FACULTY',
+        hostType: (recognizedVisitorData?.hostType as any) || 'FACULTY',
         hostDepartment: vFormDept || 'IT',
         gateId: currentGateId,
         idProofType: vFormIdType,
@@ -618,8 +618,8 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
     setRegularStudentPasses([]);
 
     try {
-      // 1. Look up user record
-      const userRes = await userApi.getUsers({ query, size: 5 });
+      // 1. Look up student account
+      const userRes = await userApi.getUsers({ query, role: 'STUDENT', size: 5 });
       const foundUser = userRes?.content?.find(
         (u) =>
           u.username.toUpperCase() === query.toUpperCase() ||
@@ -2501,7 +2501,7 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                         if (cleanDigits.length === 10 && !recognizedVisitorData) {
                           try {
                             const lookup = await visitorApi.lookupByMobile(cleanDigits);
-                            if (lookup && lookup.name) {
+                            if (lookup && lookup.name && !vFormName.trim()) {
                               toast.success(`Found previous record for ${lookup.name}! Details auto-filled.`);
                               populateVisitorForCheckIn(lookup);
                             }
@@ -2524,10 +2524,11 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                       className="w-full bg-white border border-slate-300 rounded px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-500"
                     >
                       <option value="IT">Information Technology (IT)</option>
-                      <option value="COMP">Computer Engineering (COMP)</option>
+                      <option value="CE">Computer Engineering (CE)</option>
                       <option value="ENTC">Electronics & Telecom (ENTC)</option>
-                      <option value="ADMIN">Administration</option>
-                      <option value="HOSTEL">Hostel Office</option>
+                      <option value="ECE">Electronics & Computer (ECE)</option>
+                      <option value="AIDS">AI & Data Science (AIDS)</option>
+                      <option value="ADMIN">Administration / Hostel Office</option>
                     </select>
                   </div>
                 </div>

@@ -1,286 +1,284 @@
-# CampusAccess: Smart Campus Operations & Access Management System (SCOAMS)
+# CampusAccess — Smart Campus Gate Security & Outpass Management System
 
-[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%203.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Java](https://img.shields.io/badge/JDK-21-orange.svg)](https://www.oracle.com/java/)
-[![React](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Vite-blue.svg)](https://reactjs.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-38bdf8.svg)](https://tailwindcss.com/)
-[![Database](https://img.shields.io/badge/Database-PostgreSQL%2015-blue.svg)](https://www.postgresql.org/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%203.3-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://adoptium.net/)
+[![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-blue.svg)](https://react.dev/)
+[![MySQL](https://img.shields.io/badge/Database-MySQL%208%2B-blue.svg)](https://www.mysql.com/)
+[![Face Service](https://img.shields.io/badge/Face%20Service-FastAPI%20(Optional)-teal.svg)](https://fastapi.tiangolo.com/)
 
-**CampusAccess** is an enterprise-grade digital access control, visitor pre-registration, faculty host tracking, student outpass management, security guard shift scheduling, and campus gate orchestration platform designed for educational institutions and corporate campuses.
-
-Built with **Spring Boot 3 (Java 21)** and **React 18 (Vite + TypeScript + Tailwind CSS)**, CampusAccess replaces legacy paper registers with real-time digital check-ins, encrypted QR passes, instant watchlist screening, role-based dashboards, and automated email/SMS audit notifications.
+**CampusAccess** is an integrated digital campus security, visitor management, student outpass, faculty break-pass, vehicle log, and guard duty terminal platform designed for PICT and portable across any developer workstation.
 
 ---
 
 ## Table of Contents
-1. [Executive Overview & Purpose](#executive-overview--purpose)
-2. [Key Features & Modules](#key-features--modules)
-3. [Digital QR Gate Pass System](#digital-qr-gate-pass-system)
-4. [Roles & Permissions Matrix](#roles--permissions-matrix)
-5. [System Architecture](#system-architecture)
-6. [Teacher & Faculty Host Reflections](#teacher--faculty-host-reflections)
-7. [System Notifications & Audit Log](#system-notifications--audit-log)
-8. [Installation & Setup Guide](#installation--setup-guide)
-9. [Pre-configured Default Credentials](#pre-configured-default-credentials)
-10. [REST API Endpoint Directory](#rest-api-endpoint-directory)
-11. [Troubleshooting & FAQs](#troubleshooting--faqs)
+1. [Project Overview](#1-project-overview)
+2. [Prerequisites & Required Software](#2-prerequisites--required-software)
+3. [Java & Maven Setup](#3-java--maven-setup)
+4. [Node.js & Frontend Setup](#4-nodejs--frontend-setup)
+5. [MySQL Installation & Database Setup](#5-mysql-installation--database-setup)
+6. [Database Initialization & Migrations](#6-database-initialization--migrations)
+7. [Environment Variable Configuration](#7-environment-variable-configuration)
+8. [Backend Startup Commands](#8-backend-startup-commands)
+9. [Frontend Startup Commands](#9-frontend-startup-commands)
+10. [Optional Face Recognition Service](#10-optional-face-recognition-service)
+11. [Application URLs & Ports](#11-application-urls--ports)
+12. [Default Accounts & Registration Workflows](#12-default-accounts--registration-workflows)
+13. [Common Errors & Troubleshooting](#13-common-errors--troubleshooting)
+14. [Fresh-Clone End-to-End Quickstart (Windows)](#14-fresh-clone-end-to-end-quickstart-windows)
 
 ---
 
-## Executive Overview & Purpose
+## 1. Project Overview
 
-Educational institutions manage hundreds of daily visitors, faculty members, delivery personnel, and thousands of residing students. Traditional paper logbooks at entrance gates introduce long queues, identity spoofing risk, lost records, and lack of real-time visibility for campus authorities.
-
-**CampusAccess** solves these challenges by providing:
-- **Instant Gate Check-in & Digital QR Passes**: Paperless visitor pre-registration and instant entrance logging.
-- **Automated Blacklist / Watchlist Cross-Referencing**: Automatic screening of visitor mobile numbers and names against campus security watchlists.
-- **Teacher & Faculty Host Visibility**: Live breakdown of visitors visiting specific teachers, department HODs, or administrative staff.
-- **Student Gate Pass & Hostel Outpass Verification**: Automated workflow for student outpasses, warden approvals, and gate check-out validation.
-- **Real-Time Guard Duty Terminal**: Dynamic guard shift dashboards polling live metrics on active visitors, vehicles, and campus traffic.
-- **Centralized System Audit & Notifications**: Comprehensive trail of system events, email notifications, and automated retries for failed dispatches.
+CampusAccess consists of three independently runnable services plus MySQL:
+- **`backend/`** — Spring Boot `3.3.2` (Java `17`) REST API with Spring Security JWT authentication, Flyway migrations (`V1`–`V15`), student/faculty dataset loaders, visitor QR token & PDF/CSV reporting, and student/hostel/faculty outpass workflows.
+- **`frontend/`** — React + TypeScript + Vite (`6.x`) SPA serving dedicated portals and dashboards for **Students**, **Faculty/Teachers**, **Hostel Wardens**, **Security Guards/Officers**, **Visitors**, and **Admins**.
+- **`face-service/`** — Optional Python FastAPI microservice for webcam face matching and visitor recognition.
+- **Database** — **MySQL 8.0+** (`acampusaccessdb`) for persistent storage, plus an optional in-memory **`h2`** profile (`MODE=MySQL`) for zero-database local testing.
 
 ---
 
-## Key Features & Modules
+## 2. Prerequisites & Required Software
 
-### 1. Visitor Management (`/visitors`)
-- **Digital Registration**: Captures visitor name, mobile, purpose, host teacher/department, vehicle number, and photo ID.
-- **Digital QR Gate Pass**: Generates a unique Base64 QR code (`PICT-VISITOR:<ID>:<Mobile>:<PassNumber>`) upon check-in.
-- **Host Category Filtering**: Filter visitor logs by **Teachers / Faculty**, **Department HOD**, **Admin Staff**, **Students**, or **Vendors**.
-- **1-Click Gate Exit**: Guards can check out visitors by scanning their QR pass, entering their Pass Number, or searching by mobile number.
-
-### 2. Guard Duty Terminal & Shift Operations (`/guards` & `/shifts`)
-- **Live Terminal Metrics**: Real-time stats on visitors entered/exited, active visitors inside, vehicles logged, and student passes processed.
-- **Gate Duty Assignment**: Maps security guards to specific entrance locations (Main Gate, Hostel Gate, Back Gate).
-- **Shift Roster Management**: Scheduling and tracking of morning, evening, and night guard shifts.
-
-### 3. Student Gate Passes & Hostel Outpasses (`/student-passes` & `/hostel-outpasses`)
-- **Outpass Applications**: Students submit outpass requests with destination, reason, out-time, and expected return time.
-- **Hostel Warden Approval Workflow**: Wardens approve or reject outpasses with reason tracking.
-- **Gate Verification**: Guards verify approved outpasses at the gate before allowing student exit/entry.
-
-### 4. Vehicle & Vendor Entry Log (`/vehicles` & `/vendors`)
-- **Vehicle Access Control**: Track student, staff, visitor, and delivery vehicles entering campus.
-- **Inward Material Logs**: Vendor and delivery tracking for inward goods and campus services.
-
-### 5. System Notifications & Audit Logs (`/notifications`)
-- **Automated Dispatches**: Dispatches email alerts for outpass approvals, security alerts, and account creation.
-- **Retry Mechanism**: Scheduled background cron job retries failed notification attempts automatically every 15 minutes.
-- **Cross-Role Access**: Accessible to Admins, Security Officers, Guards, Wardens, and Staff.
+Install the following tools on your Windows/macOS/Linux machine before setup:
+- **Git** (`git --version`)
+- **Java Development Kit (JDK) 17** (`java -version` -> `17.x`)
+- **Apache Maven 3.9+** (`mvn -version`)
+- **Node.js 18+ or 20+ LTS** with **npm 9+** (`node -v`, `npm -v`)
+- **MySQL Server 8.0+** (`mysql --version`) — *or run MySQL via Docker / use `SPRING_PROFILES_ACTIVE=h2` for quick testing*
+- **Python 3.10+** (only required if running the optional `face-service` locally)
 
 ---
 
-## Digital QR Gate Pass System
+## 3. Java & Maven Setup
 
-### How the Visitor QR Pass Works:
-1. **Pass Generation**: When a visitor is checked in by a guard or pre-registers online, the backend `VisitorMapper` creates a unique digital pass identifier (e.g., `PICT-PASS-000123`).
-2. **Encrypted QR Payload**: The QR code encodes: `PICT-VISITOR:<VisitorID>:<MobileNumber>:<PassNumber>`.
-3. **Verification & Exit**: At campus exit checkpoints, the security guard scans the visitor's QR code or inputs the pass number. The backend instantly validates the active status and logs the exit timestamp (`timeOut`).
-4. **Reflection in Guard Panel**: Active visitors inside campus remain visible on both the Guard Duty Terminal and Admin Dashboard until checked out.
-
----
-
-## Roles & Permissions Matrix
-
-The system features **10 granular User Roles**. Below is the comparative permission matrix:
-
-| Feature / Action | ADMIN | SECURITY_OFFICER | SECURITY_GUARD / GUARD | STAFF / FACULTY | HOSTEL_WARDEN | STUDENT | VISITOR |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **System Dashboard** | Admin Control | Master View | Guard Terminal | Staff Portal | Warden View | Student View | Token View |
-| **Visitor Check-In / Out** | ✅ | ✅ | ✅ | Check-In Only | ❌ | ❌ | Pre-register |
-| **View Visitor Logs** | ✅ | ✅ | ✅ | Own Visitors | ❌ | ❌ | Own Pass |
-| **Scan / Verify QR Pass** | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ | Show Pass |
-| **Guard Profile Config** | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Shift Management** | ✅ | ✅ | View Shift | ❌ | ❌ | ❌ | ❌ |
-| **User Account Control** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| **Approve Outpasses** | ✅ | ❌ | Verify Gate Exit | ❌ | ✅ | ❌ | ❌ |
-| **Apply Outpass** | ❌ | ❌ | ❌ | ❌ | ❌ | ✅ | ❌ |
-| **View Notifications** | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ |
-| **Staff Break Logging** | ✅ | ❌ | ❌ | ✅ | ❌ | ❌ | ❌ |
-
-### Frequently Asked Role Questions:
-- **Is there only one Admin?**
-  - **No.** The system initializes a default master administrator account (`admin`), but admins can create **unlimited Admin user accounts** via the User Management panel (`/users`).
-- **What is the difference between Guard and Admin?**
-  - **Admin**: Full administrative authority over users, gate configurations, shift rosters, system security policies, global analytics, and full audit logs.
-  - **Guard**: Gate operations role focused on live visitor processing, QR verification, vehicle logging, and student outpass verification at entrance gates. Guards cannot alter user accounts or system setup.
-
----
-
-## System Architecture
-
-```
-                                  [ Client Browser ]
-                                          │
-                            (HTTPS / REST APIs / JSON)
-                                          │
-                                          ▼
-                       [ React 18 SPA (Vite + Tailwind CSS) ]
-                                          │
-                                          ▼
-                      [ Spring Security 6 & JWT Filter Chain ]
-                                          │
-                                          ▼
-                        [ REST Controllers (/api/v1/*) ]
-                                          │
-                                          ▼
-                         [ Service Layer & Audit Logger ]
-                                          │
-                  ┌───────────────────────┴───────────────────────┐
-                  ▼                                               ▼
-     [ Spring Data JPA Repositories ]               [ Async Notification Executor ]
-                  │                                               │
-                  ▼                                               ▼
-         [ PostgreSQL DB ]                              [ JavaMail SMTP Server ]
-```
-
----
-
-## Teacher & Faculty Host Reflections
-
-When visitors arrive to meet faculty members or department heads:
-1. The host category is specified as **`FACULTY`** or **`HOD`** alongside their specific department (**CE, IT, ENTC, AIDS, AM, FE, AS, ADMIN**).
-2. The **Visitor Management (`/visitors`)** table provides a **Host Category** filter allowing guards and administrators to filter for teacher visitors specifically.
-3. The **Guard Terminal** and **Admin Dashboard** reflect real-time counts for **Faculty / Teacher Visitors** currently inside campus.
-
----
-
-## System Notifications & Audit Log
-
-The notification service handles automated communications across all campus operations:
-- **Triggers**: Password resets, account creation, outpass approvals/rejections, security alerts, and visitor check-ins.
-- **Asynchronous Execution**: Sent in non-blocking thread pools via `@Async("notificationExecutor")`.
-- **Scheduled Retries**: An automatic background cron job runs every 15 minutes (`0 */15 * * * *`) to re-attempt failed email dispatches (up to 3 retries).
-- **Access**: Available under `/notifications` for Admins, Security Officers, Guards, Wardens, and Staff.
-
----
-
-## Installation & Setup Guide
-
-### Prerequisites
-- **Java JDK**: 21 or higher
-- **Node.js**: v18.x or higher
-- **Package Manager**: npm v9+
-- **Database**: PostgreSQL 15+ (or Docker)
-
----
-
-### Step 1: Database Setup (PostgreSQL)
-
-Create a PostgreSQL database named `campusaccess_db`:
-
-```sql
-CREATE DATABASE campusaccess_db;
-CREATE USER campus_user WITH ENCRYPTED PASSWORD 'campus_pass123';
-GRANT ALL PRIVILEGES ON DATABASE campusaccess_db TO campus_user;
-```
-
-*Alternatively, run PostgreSQL via Docker:*
-
-```bash
-docker run --name campusaccess-postgres -e POSTGRES_DB=campusaccess_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:15
-```
-
----
-
-### Step 2: Backend Setup (Spring Boot)
-
-1. Navigate to the backend directory:
-   ```bash
+1. Install **Eclipse Temurin JDK 17** (or Oracle JDK 17).
+2. Set `JAVA_HOME` in System Environment Variables (for Windows, e.g. `C:\Program Files\Eclipse Adoptium\jdk-17...`) and add `%JAVA_HOME%\bin` to `Path`.
+3. Install **Maven 3.9+**, add its `bin` folder to `Path`, and verify:
+   ```powershell
+   java -version
+   mvn -version
+   ```
+4. Pre-compile & verify backend dependencies:
+   ```powershell
    cd backend
+   mvn clean compile
    ```
-2. Verify `src/main/resources/application.properties` database settings:
-   ```properties
-   spring.datasource.url=jdbc:postgresql://localhost:5432/campusaccess_db
-   spring.datasource.username=postgres
-   spring.datasource.password=postgres
-   spring.jpa.hibernate.ddl-auto=update
-   ```
-3. Build and run the Spring Boot application:
-   ```bash
-   ./mvnw clean spring-boot:run
-   ```
-   *The backend server starts on `http://localhost:8080`.*
 
 ---
 
-### Step 3: Frontend Setup (React Vite)
+## 4. Node.js & Frontend Setup
 
-1. Open a new terminal and navigate to the frontend directory:
-   ```bash
+1. Install **Node.js LTS** (`v18+` or `v20+`).
+2. Install frontend packages:
+   ```powershell
    cd frontend
-   ```
-2. Install frontend dependencies:
-   ```bash
    npm install
    ```
-3. Start the local Vite development server:
-   ```bash
-   npm run dev
+3. Optional: copy `frontend/.env.example` to `frontend/.env` if your backend runs on a custom host or port instead of the Vite proxy (`/api/v1` -> `http://localhost:8080`).
+
+---
+
+## 5. MySQL Installation & Database Setup
+
+1. Install **MySQL Community Server 8.x** (and MySQL Workbench or CLI).
+2. Start the MySQL Windows service (`services.msc` -> `MySQL80` -> Start).
+3. Log in to MySQL as `root` and create the database (and optionally a dedicated application user):
+   ```sql
+   CREATE DATABASE IF NOT EXISTS acampusaccessdb
+     CHARACTER SET utf8mb4
+     COLLATE utf8mb4_unicode_ci;
+
+   -- Optional dedicated user (or use root with your local password in .env)
+   CREATE USER IF NOT EXISTS 'campusaccess_user'@'localhost' IDENTIFIED BY 'YourStrongPassword123!';
+   GRANT ALL PRIVILEGES ON acampusaccessdb.* TO 'campusaccess_user'@'localhost';
+   FLUSH PRIVILEGES;
    ```
-   *The frontend web application runs at `http://localhost:5173`.*
+   > Never commit real database passwords into Git. Store them in your local `.env` file or shell environment variables.
 
 ---
 
-## Pre-configured Default Credentials
+## 6. Database Initialization & Migrations
 
-The system automatically seeds demo accounts upon database startup:
+CampusAccess supports three backend database initialization modes:
 
-| Role | Username | Password | Purpose |
+| Spring Profile | Database | Schema Management | Best Used For |
 | :--- | :--- | :--- | :--- |
-| **System Admin** | `admin` | `admin123` | Full system control & user management |
-| **Security Guard** | `guard1` | `guard123` | Gate terminal check-ins & QR pass verification |
-| **Staff / Faculty** | `staff1` | `staff123` | Faculty portal & staff break logging |
-| **Hostel Warden** | `warden1` | `warden123` | Hostel outpass approvals |
-| **Student** | `student1` | `student123` | Outpass applications & student portal |
+| **`local`** (default) | MySQL (`acampusaccessdb`) | Hibernate `ddl-auto: update` (`flyway.enabled: false`) | Everyday local development with MySQL |
+| **`dev`** | MySQL (`acampusaccessdb`) | **Flyway migrations `V1`–`V15`** + Hibernate `ddl-auto: validate` | Clean schema verification from an empty DB |
+| **`prod`** | MySQL | **Flyway migrations `V1`–`V15`** + `ddl-auto: none` (fail-fast env vars) | Production deployment |
+| **`h2`** | H2 In-Memory (`MODE=MySQL`) | Hibernate `ddl-auto: update` (`flyway.enabled: false`) | Quick standalone run without MySQL installed |
+
+### Automatic Seeded Data on Startup
+- **Authorized Student & Faculty Datasets** (`backend/src/main/resources/data/`):
+  - `authorized_students.json` seeds the campus student registry automatically (`Order(1)`).
+  - `PICT Staff List for Visitors Management Project.xlsx` and `authorized_faculty.json` seed faculty/staff records automatically (`Order(11)` / `Order(12)`).
+- **Default Gates & Dev Accounts** (`DataInitializer`, active whenever profile is `!prod`):
+  - Seeds 3 gates (`Gate 1 - Main Entrance`, `Gate 2 - Hostel Entrance`, `Gate 3 - Rear Entrance`) and development accounts.
 
 ---
 
-## REST API Endpoint Directory
+## 7. Environment Variable Configuration
 
-OpenAPI / Swagger documentation is available interactively when running the backend at:
-`http://localhost:8080/swagger-ui.html`
+1. From the repository root, copy `.env.example` to `.env`:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+2. Edit `.env` with your local values:
+   - `DB_HOST=localhost`, `DB_PORT=3306`, `DB_NAME=acampusaccessdb`
+   - `DB_USER=root` (or `campusaccess_user`), `DB_PASSWORD=<your_mysql_password>`
+   - `JWT_SECRET=<random-64-char-hex-string>`
+   - `CORS_ALLOWED_ORIGINS=http://localhost:3002,http://localhost:5173`
+   - `SPRING_PROFILES_ACTIVE=local` (or `dev` for Flyway validation on empty MySQL DB)
+   - Optional SMTP: `MAIL_USERNAME` / `MAIL_PASSWORD` (leave blank to disable outbound email alerts locally).
 
-### Key Endpoints Summary:
-
-#### Authentication & Account (`/api/v1/auth`)
-- `POST /api/v1/auth/login`: Authenticate user and receive JWT access token.
-- `POST /api/v1/auth/refresh`: Refresh expired JWT token.
-
-#### Visitor Management (`/api/v1/visitors`)
-- `POST /api/v1/visitors/check-in`: Register new visitor and generate QR pass.
-- `POST /api/v1/visitors/check-out`: Log visitor departure by ID, pass code, or mobile.
-- `GET /api/v1/visitors`: Paginated search with host category & department filtering.
-- `GET /api/v1/visitors/inside`: List all active visitors currently on campus.
-
-#### Dashboard & Monitoring (`/api/v1/dashboard`)
-- `GET /api/v1/dashboard/admin`: Global KPI metrics, visitor traffic, and analytics.
-- `GET /api/v1/dashboard/guard`: Guard self-duty terminal stats (polling every 10s).
-- `GET /api/v1/dashboard/warden`: Hostel outpass statistics.
-
-#### System Notifications (`/api/v1/notifications`)
-- `GET /api/v1/notifications`: List notifications with status and date filters.
-- `POST /api/v1/notifications/resend/{id}`: Trigger manual resend for failed alerts.
-
-#### Hostel Outpasses (`/api/v1/hostel-outpasses`)
-- `POST /api/v1/hostel-outpasses`: Submit new student outpass application.
-- `PUT /api/v1/hostel-outpasses/{id}/approve`: Warden approval endpoint.
-- `PUT /api/v1/hostel-outpasses/{id}/verify-exit`: Security guard exit logging.
+### Changing Frontend API Base URL (Multi-PC / LAN Setup)
+- By default, `frontend/vite.config.ts` proxies `/api`, `/uploads`, and `/visitor-photos` to `http://localhost:8080`, so `VITE_API_BASE_URL=/api/v1` works automatically on any developer PC running both servers locally.
+- To host the frontend on another machine or connect directly to a remote backend, copy `frontend/.env.example` to `frontend/.env` and set:
+  ```env
+  VITE_API_BASE_URL=http://<BACKEND_HOST_OR_IP>:8080/api/v1
+  ```
+  Remember to add the frontend origin (e.g. `http://192.168.1.50:3002`) to backend `CORS_ALLOWED_ORIGINS`.
 
 ---
 
-## Troubleshooting & FAQs
+## 8. Backend Startup Commands
 
-### 1. Notifications Page Returns 403 Forbidden
-* **Fix**: Ensure you are logged in as an authorized role (`ADMIN`, `SECURITY_OFFICER`, `SECURITY_GUARD`, `GUARD`, `STAFF`, or `HOSTEL_WARDEN`). All these roles are now explicitly granted access in both Spring Security `@PreAuthorize` and React Router layout.
+### Option A — Windows PowerShell with Local MySQL
+```powershell
+cd backend
+$env:SPRING_PROFILES_ACTIVE = "local"
+$env:DB_HOST = "localhost"
+$env:DB_PORT = "3306"
+$env:DB_NAME = "acampusaccessdb"
+$env:DB_USER = "root"
+$env:DB_PASSWORD = "your_mysql_password"
+$env:JWT_SECRET = "change-this-to-a-strong-256-bit-secret-key-for-local-testing"
+mvn spring-boot:run
+```
+Use `$env:SPRING_PROFILES_ACTIVE = "dev"` on a fresh empty MySQL database to apply Flyway migrations `V1`–`V15`.
 
-### 2. QR Code Does Not Render
-* **Fix**: Check that the visitor record contains valid data. QR Base64 string generation uses `QrCodeGenerator` with standard ZXing library.
+### Option B — Windows Quick Start Without MySQL (`h2` Profile)
+```powershell
+cd backend
+$env:SPRING_PROFILES_ACTIVE = "h2"
+mvn spring-boot:run
+```
 
-### 3. Teachers / Faculty Visitor Logs Not Appearing
-* **Fix**: Select **Teachers / Faculty** from the **Host Category** filter dropdown on the Visitors page (`/visitors`) to narrow logs specifically to faculty visitors.
+### Option C — Docker Compose (MySQL + Backend + Frontend + Face Service)
+Ensure `.env` exists at the repository root with `DB_PASSWORD` and `JWT_SECRET` configured, then run:
+```powershell
+docker compose up --build -d
+```
 
 ---
 
-*CampusAccess Security Orchestration System • Built with Spring Boot & React*
+## 9. Frontend Startup Commands
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+Production build check:
+```powershell
+cd frontend
+npm run build
+```
+
+---
+
+## 10. Optional Face Recognition Service
+
+```powershell
+cd face-service
+pip install -r requirements.txt
+python -m uvicorn app:app --host 0.0.0.0 --port 8001
+```
+> Note: Face vector extraction requires `face-service/models/mobilefacenet.onnx`. Without that ONNX model file, `/face-id/enroll` and `/face-id/recognize` return graceful un-enrolled responses (`enrolled: false` / `recognized: false`) while manual visitor registration, mobile lookup, and QR/digital token workflows continue working normally.
+
+---
+
+## 11. Application URLs & Ports
+
+| Service | Default URL | Notes |
+| :--- | :--- | :--- |
+| **Frontend Web App** | `http://localhost:3002` | Configured in `frontend/vite.config.ts` |
+| **Visitor Portal** | `http://localhost:3002/visitor` | Self-service visitor digital token registration |
+| **Student Portal** | `http://localhost:3002/student/login` | Student login & self-registration |
+| **Faculty Portal** | `http://localhost:3002/faculty/login` | Teaching & non-teaching staff portal |
+| **Staff / Guard / Admin Login** | `http://localhost:3002/login` | Admin, Guard, Security Officer & Hostel Warden |
+| **Backend REST API** | `http://localhost:8080/api/v1` | Health check: `http://localhost:8080/api/v1/health` |
+| **Swagger UI** | `http://localhost:8080/swagger-ui` | Disabled in `prod` profile |
+| **H2 Console** (`h2` profile only) | `http://localhost:8080/h2-console` | JDBC URL: `jdbc:h2:mem:acampusaccessdb` |
+| **Face Service** | `http://localhost:8001` | FastAPI health: `http://localhost:8001/health` |
+
+---
+
+## 12. Default Accounts & Registration Workflows
+
+### Seeded Non-Production Accounts (`DataInitializer`, `@Profile("!prod")`)
+| Role | Username | Default Password | Portal URL |
+| :--- | :--- | :--- | :--- |
+| **System Admin** | `admin` | `ChangeMe@123` | `/login` (Select **Administrator**) |
+| **Security Guard** | `guard1` / `Guard001` | `Guard123!` | `/login` (Select **Security Guard**) |
+| **Security Guard** | `guard1@123` | `Guard123_` | `/login` (Select **Security Guard**) |
+| **Hostel Warden** | `warden1` | `Warden123!` | `/login` (Select **Hostel Warden**) |
+| **Student** | `student1` | `Student123!` | `/student/login` |
+
+> **Security Note:** Change seeded passwords immediately after first login or create dedicated accounts via **Admin -> Users**. No default accounts are created under `--spring.profiles.active=prod`.
+
+### Self-Registration Flows
+1. **Student Self-Registration (`/student/login` -> Create account)**:
+   - Verifies Enrollment/PRN/Student ID against the loaded `authorized_students` table.
+   - Student sets their own password during registration and logs in directly via `/student/login`.
+2. **Faculty / Staff Self-Registration (`/faculty/login` -> Create account)**:
+   - Verifies Employee Number (`empNo`) against `authorized_faculty` (seeded from `PICT Staff List for Visitors Management Project.xlsx` & `authorized_faculty.json`).
+   - Registered faculty can generate lunch/tea/official break outpasses immediately without guard exit confirmation; guards confirm **re-entry only**.
+3. **Visitor Registration (`/visitor` or Guard Terminal)**:
+   - Visitors can self-register at `/visitor` to receive a pending digital token awaiting faculty approval, or check in at the Gate Terminal (`Guard Dashboard`). Lookup by mobile number is restricted to Guard/Admin portals.
+
+---
+
+## 13. Common Errors & Troubleshooting
+
+| Error | Cause | Resolution |
+| :--- | :--- | :--- |
+| `Access denied for user 'root'@'localhost'` | Wrong `DB_PASSWORD` / `SPRING_DATASOURCE_PASSWORD` | Verify your MySQL password in `.env` or shell environment before starting Maven |
+| `Unknown database 'acampusaccessdb'` | Database not created yet | Run `CREATE DATABASE acampusaccessdb;` in MySQL CLI / Workbench |
+| `JWT_SECRET` placeholder / bean creation failure (`dev`/`prod`) | Missing `JWT_SECRET` env var | Export `JWT_SECRET` (at least 32+ characters) before launching backend |
+| Port `8080`, `3002`, or `8001` already in use | Previous terminal process still listening | Stop the existing process (`Get-NetTCPConnection -LocalPort 8080`) or change `SERVER_PORT` |
+| Frontend `401` / CORS errors from another PC | Frontend IP/port missing in `CORS_ALLOWED_ORIGINS` | Add `http://<your-ip>:3002` to backend `CORS_ALLOWED_ORIGINS` and set `VITE_API_BASE_URL` in `frontend/.env` |
+| Face recognition returns `enrolled: false` | `mobilefacenet.onnx` absent in `face-service/models/` | Normal fallback when ONNX model isn't installed; use manual / mobile lookup or QR tokens |
+
+---
+
+## 14. Fresh-Clone End-to-End Quickstart (Windows)
+
+```powershell
+# 1. Clone and check out branch
+git clone https://github.com/Kshitijkolekar555/CampusAccess.git
+cd CampusAccess
+git checkout campusaccess-complete-integration
+
+# 2. Configure MySQL database (run inside MySQL client)
+# CREATE DATABASE IF NOT EXISTS acampusaccessdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+# 3. Copy env template & fill in DB_PASSWORD and JWT_SECRET
+Copy-Item .env.example .env
+
+# 4. Start Backend (Terminal 1)
+cd backend
+$env:SPRING_PROFILES_ACTIVE = "dev"
+$env:DB_USER = "root"
+$env:DB_PASSWORD = "<your_mysql_password>"
+$env:JWT_SECRET = "<your-64-char-hex-secret>"
+mvn spring-boot:run
+
+# 5. Start Frontend (Terminal 2)
+cd frontend
+npm install
+npm run dev
+
+# 6. Open http://localhost:3002 in your browser
+```

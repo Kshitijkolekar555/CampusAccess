@@ -462,8 +462,9 @@ export const Vehicles: React.FC = () => {
           <Input label="Entry Note / Vehicle Remarks" placeholder="Optional guard entry notes..." value={entryNote} onChange={(e) => setEntryNote(e.target.value)} />
 
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4 border-t">
-            <Button variant="outline" onClick={() => setEntryVehicle(null)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setEntryVehicle(null)}>Cancel</Button>
             <Button
+              type="button"
               variant="primary"
               isLoading={entryMutation.isPending}
               onClick={() =>
@@ -472,10 +473,10 @@ export const Vehicles: React.FC = () => {
                   vehicleId: entryVehicle.id,
                   payload: { 
                     gateId: entryGateId, 
-                    driverName, 
-                    driverContact,
+                    driverName: driverName.trim() || undefined, 
+                    driverContact: driverContact.trim() || undefined,
                     purpose,
-                    entryNote
+                    entryNote: entryNote.trim() || undefined,
                   },
                 })
               }
@@ -502,11 +503,20 @@ export const Vehicles: React.FC = () => {
             onChange={(e) => setBlacklistReason(e.target.value)}
           />
           <div className="flex justify-end gap-3">
-            <Button variant="outline" onClick={() => setBlacklistVehicle(null)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setBlacklistVehicle(null)}>Cancel</Button>
             <Button
+              type="button"
               variant="danger"
               isLoading={blacklistMutation.isPending}
-              onClick={() => blacklistVehicle && blacklistMutation.mutate(blacklistVehicle.id)}
+              onClick={() => {
+                if (!blacklistReason.trim()) {
+                  toast.error('Please enter a reason to blacklist this vehicle');
+                  return;
+                }
+                if (blacklistVehicle) {
+                  blacklistMutation.mutate(blacklistVehicle.id);
+                }
+              }}
             >
               Blacklist Vehicle
             </Button>

@@ -122,7 +122,9 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
             throw new DuplicateResourceException("An account already exists for Faculty ID '" + authorized.getEmpNo() + "'");
         }
 
-        String cleanEmail = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : authorized.getEmpNo().toLowerCase() + "@pict.edu";
+        String cleanEmail = (request.getEmail() != null && !request.getEmail().isBlank())
+                ? request.getEmail().trim().toLowerCase()
+                : authorized.getEmpNo().toLowerCase() + "@pict.edu";
         if (userRepository.existsByEmail(cleanEmail)) {
             throw new DuplicateResourceException("Email '" + cleanEmail + "' is already registered to another account");
         }

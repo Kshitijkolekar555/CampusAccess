@@ -85,18 +85,15 @@ export const AppRoutes: React.FC = () => {
         <Route path="/visitors" element={<Visitors />} />
         <Route path="/vehicles" element={<Vehicles />} />
         <Route path="/vendors"  element={<Vendors />} />
+        <Route path="/shifts"   element={<Shifts />} />
+        <Route path="/faculty-outpasses" element={<Dashboard defaultMode="FACULTY_OUTPASSES" />} />
+      </Route>
+
+      {/* ── Admin Operations Routes ───────────────────────────────────── */}
+      <Route element={<ProtectedLayout allowedRoles={['ADMIN']} />}>
         <Route path="/guards"   element={<Guards />} />
         <Route path="/gates"    element={<Gates />} />
-        <Route path="/shifts"   element={<Shifts />} />
-      </Route>
-
-      {/* ── Admin User Management Route ───────────────────────────────── */}
-      <Route element={<ProtectedLayout allowedRoles={['ADMIN']} />}>
-        <Route path="/users" element={<Users />} />
-      </Route>
-
-      {/* ── Notifications (Admin Oversight) ───────────────────────────── */}
-      <Route element={<ProtectedLayout allowedRoles={['ADMIN']} />}>
+        <Route path="/users"    element={<Users />} />
         <Route path="/notifications" element={<Notifications />} />
       </Route>
 
@@ -104,7 +101,6 @@ export const AppRoutes: React.FC = () => {
       <Route element={<ProtectedLayout allowedRoles={['SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'STUDENT', 'HOSTEL_WARDEN', 'ADMIN']} />}>
         <Route path="/student-passes"   element={<StudentPasses />} />
         <Route path="/outpasses"        element={<HostelOutpasses />} />
-        <Route path="/faculty-outpasses" element={<Dashboard defaultMode="FACULTY_OUTPASSES" />} />
       </Route>
 
       {/* ── Faculty / Staff Routes ────────────────────────────────────── */}

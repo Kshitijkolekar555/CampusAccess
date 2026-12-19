@@ -51,8 +51,11 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
             throw new BadRequestException("Expected return time must be after departure time");
         }
 
-        User studentUser = null;
-        if (request.getStudentUserId() != null) {
+        boolean isStudent = createdBy.getRole() == com.pict.gatesecurity.entity.enums.UserRole.STUDENT;
+        String effectivePrn = isStudent ? createdBy.getUsername().toUpperCase() : request.getStudentPrn().toUpperCase();
+
+        User studentUser = isStudent ? createdBy : null;
+        if (studentUser == null && request.getStudentUserId() != null) {
             studentUser = userRepository.findById(request.getStudentUserId())
                     .orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getStudentUserId()));
         }
@@ -60,7 +63,7 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
         StudentGatePass pass = StudentGatePass.builder()
                 .studentUser(studentUser)
                 .studentName(request.getStudentName())
-                .studentPrn(request.getStudentPrn().toUpperCase())
+                .studentPrn(effectivePrn)
                 .studentMobile(request.getStudentMobile())
                 .studentClass(request.getStudentClass())
                 .studentDivision(request.getStudentDivision())
@@ -109,6 +112,8 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
                 throw new BadRequestException("Rejection reason is required when rejecting a gate pass");
             }
             pass.setStatus(PassStatus.REJECTED);
+            pass.setApprovedBy(approver);
+            pass.setWardenApprovedAt(OffsetDateTime.now());
             pass.setRejectionReason(request.getRejectionReason());
         }
 
@@ -147,6 +152,10 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
 
         Gate gate = gateRepository.findById(gateId)
                 .orElseThrow(() -> new ResourceNotFoundException("Gate", "id", gateId));
+
+        if (Boolean.FALSE.equals(gate.getActive())) {
+            throw new BadRequestException("Cannot record exit through inactive gate: " + gate.getName());
+        }
 
         User performer = userRepository.findByUsername(performingUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));

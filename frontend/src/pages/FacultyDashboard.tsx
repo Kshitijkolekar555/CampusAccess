@@ -55,7 +55,7 @@ export const FacultyDashboard: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const facultyName = user?.fullName || 'Faculty Member';
-  const empNo = user?.username || '510';
+  const empNo = user?.username || '';
   const facultyDept = (user as any)?.department || 'Engineering Department';
   const facultyStaffType = (user as any)?.staffType || (user as any)?.designation || 'Teaching Staff';
 
@@ -65,7 +65,7 @@ export const FacultyDashboard: React.FC = () => {
     isLoading: isActiveLoading,
     refetch: refetchActive,
   } = useQuery<FacultyOutpass | null>({
-    queryKey: ['faculty-my-active-outpass'],
+    queryKey: ['faculty-my-active-outpass', user?.id],
     queryFn: async () => {
       try {
         return await facultyApi.getMyActiveOutpass();
@@ -84,7 +84,7 @@ export const FacultyDashboard: React.FC = () => {
     isLoading: isHistoryLoading,
     refetch: refetchHistory,
   } = useQuery<FacultyOutpass[]>({
-    queryKey: ['faculty-my-outpass-history'],
+    queryKey: ['faculty-my-outpass-history', user?.id],
     queryFn: async () => {
       try {
         return await facultyApi.getMyOutpassHistory();

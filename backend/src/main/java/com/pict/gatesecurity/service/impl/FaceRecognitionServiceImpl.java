@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -27,7 +28,14 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
     @Value("${face.service.url:http://localhost:8001}")
     private String faceServiceUrl;
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createRestTemplate();
+
+    private static RestTemplate createRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(3000);
+        factory.setReadTimeout(5000);
+        return new RestTemplate(factory);
+    }
 
     @Override
     public FaceRecognitionResponse recognize(MultipartFile photo) {
@@ -126,6 +134,10 @@ public class FaceRecognitionServiceImpl implements FaceRecognitionService {
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 Map<String, Object> resMap = response.getBody();
+                if (Boolean.FALSE.equals(resMap.get("enrolled"))) {
+                    log.info("Face enrollment skipped ({}): mode={}", resMap.get("message"), resMap.get("mode"));
+                    return null;
+                }
                 String faceId = (String) resMap.get("faceId");
                 log.info("Face enrollment service response: faceId={}", faceId);
                 return faceId;

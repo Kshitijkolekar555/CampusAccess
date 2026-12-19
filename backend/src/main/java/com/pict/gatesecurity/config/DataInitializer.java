@@ -7,16 +7,16 @@ import com.pict.gatesecurity.entity.enums.UserRole;
 import com.pict.gatesecurity.repository.GateRepository;
 import com.pict.gatesecurity.repository.StudentProfileRepository;
 import com.pict.gatesecurity.repository.UserRepository;
-import com.pict.gatesecurity.entity.Visitor;
-import com.pict.gatesecurity.repository.VisitorRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 @Component
+@Profile("!prod")
 @RequiredArgsConstructor
 @Slf4j
 public class DataInitializer implements CommandLineRunner {
@@ -24,7 +24,6 @@ public class DataInitializer implements CommandLineRunner {
     private final GateRepository gateRepository;
     private final UserRepository userRepository;
     private final StudentProfileRepository studentProfileRepository;
-    private final VisitorRepository visitorRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -142,45 +141,6 @@ public class DataInitializer implements CommandLineRunner {
                     .email("warden.kulkarni@pict.edu")
                     .phone("9812345678")
                     .active(true)
-                    .build());
-        }
-
-        // Ensure visitor records for enrolled face IDs exist and are properly mapped
-        String truptiFaceId = "0656d574-aaf1-4908-9226-a2827b50913f";
-        Gate defaultGate = gateRepository.findAll().stream().findFirst().orElse(null);
-        User defaultUser = userRepository.findFirstByOrderByIdAsc().orElse(null);
-
-        var existingTrupti = visitorRepository.findFirstByMobileOrderByTimeInDesc("8767359653");
-        if (existingTrupti.isPresent()) {
-            Visitor v = existingTrupti.get();
-            if (v.getFaceId() == null || !v.getFaceId().equals(truptiFaceId)) {
-                v.setFaceId(truptiFaceId);
-                if (v.getPhotoPath() == null && v.getPhotoUrl() == null) {
-                    v.setPhotoUrl("/uploads/visitor-photos/visitor_1792387071192_aef83a0f.jpg");
-                    v.setPhotoPath("/uploads/visitor-photos/visitor_1792387071192_aef83a0f.jpg");
-                }
-                visitorRepository.save(v);
-                log.info("Linked existing visitor {} to enrolled faceId {}", v.getName(), truptiFaceId);
-            }
-        } else if (visitorRepository.findFirstByFaceIdOrderByTimeInDesc(truptiFaceId).isEmpty() && defaultGate != null) {
-            log.info("Seeding default visitor record for enrolled faceId {}...", truptiFaceId);
-            visitorRepository.save(Visitor.builder()
-                    .name("Trupti")
-                    .mobile("8767359653")
-                    .purpose("Campus Visit")
-                    .hostName("General Inquiry")
-                    .hostType(com.pict.gatesecurity.entity.enums.HostType.OTHER)
-                    .hostDepartment(com.pict.gatesecurity.entity.enums.HostDepartment.ADMIN)
-                    .gate(defaultGate)
-                    .timeIn(java.time.OffsetDateTime.now().minusHours(2))
-                    .timeOut(java.time.OffsetDateTime.now().minusHours(1))
-                    .idProofType("Digital Pass")
-                    .idProofNumber("VT-77278")
-                    .photoUrl("/uploads/visitor-photos/visitor_1792387071192_aef83a0f.jpg")
-                    .photoPath("/uploads/visitor-photos/visitor_1792387071192_aef83a0f.jpg")
-                    .faceId(truptiFaceId)
-                    .status(com.pict.gatesecurity.entity.enums.PassStatus.COMPLETED)
-                    .createdBy(defaultUser)
                     .build());
         }
     }

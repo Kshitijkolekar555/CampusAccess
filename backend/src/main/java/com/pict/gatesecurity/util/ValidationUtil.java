@@ -1,5 +1,8 @@
 package com.pict.gatesecurity.util;
 
+import com.pict.gatesecurity.exception.BadRequestException;
+import org.springframework.data.domain.Sort;
+
 import java.util.Set;
 
 public class ValidationUtil {
@@ -9,7 +12,7 @@ public class ValidationUtil {
     public static final String OPTIONAL_INDIAN_VEHICLE_REGEX = "^([A-Z]{2}[0-9]{1,2}[A-Z]{1,3}[0-9]{1,4})?$";
     public static final String PASSWORD_STRENGTH_REGEX = "^.{6,}$";
     public static final String NAME_REGEX = "^[a-zA-Z\\s.']{2,150}$";
-    public static final String PRN_REGEX = "^[A-Z0-9]{8,20}$";
+    public static final String PRN_REGEX = "^[A-Z0-9]{6,20}$";
 
     private static final Set<String> MEANINGLESS_TEXTS = Set.of(
             "abc", "test", "aaa", "123", "asdf", "qwer", "xyz", "temp", "n/a", "na", "null", "none", "..."
@@ -83,5 +86,18 @@ public class ValidationUtil {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Validates pagination sort field and direction against an explicit controller allowlist.
+     */
+    public static Sort buildSort(String sortBy, String sortDir, Set<String> allowedFields) {
+        if (sortBy == null || !allowedFields.contains(sortBy)) {
+            throw new BadRequestException("Invalid sortBy field: " + sortBy);
+        }
+        if (sortDir != null && !sortDir.equalsIgnoreCase("ASC") && !sortDir.equalsIgnoreCase("DESC")) {
+            throw new BadRequestException("Invalid sortDir value: " + sortDir);
+        }
+        return "ASC".equalsIgnoreCase(sortDir) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
     }
 }

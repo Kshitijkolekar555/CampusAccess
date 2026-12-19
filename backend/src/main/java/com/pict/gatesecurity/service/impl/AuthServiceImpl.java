@@ -109,7 +109,8 @@ public class AuthServiceImpl implements AuthService {
                 || role == UserRole.HOSTEL_WARDEN
                 || role == UserRole.ADMIN
                 || role == UserRole.FACULTY
-                || role == UserRole.STAFF;
+                || role == UserRole.STAFF
+                || role == UserRole.VISITOR;
 
         if (!isAllowedRole) {
             log.warn("Blocked login attempt for unsupported role: {} (user={})", role, user.getUsername());
@@ -175,7 +176,8 @@ public class AuthServiceImpl implements AuthService {
                 || role == UserRole.HOSTEL_WARDEN
                 || role == UserRole.ADMIN
                 || role == UserRole.FACULTY
-                || role == UserRole.STAFF;
+                || role == UserRole.STAFF
+                || role == UserRole.VISITOR;
 
         if (!isAllowedRole) {
             log.warn("Blocked refresh token attempt for unsupported role: {} (user={})", role, user.getUsername());
@@ -349,6 +351,10 @@ public class AuthServiceImpl implements AuthService {
         String phone = (request.getPhone() != null && !request.getPhone().isBlank()) ? request.getPhone().trim() : (authorizedStudent != null ? authorizedStudent.getMobile() : null);
         String email = (request.getEmail() != null && !request.getEmail().isBlank()) ? request.getEmail().trim().toLowerCase() : (authorizedStudent != null ? authorizedStudent.getEmail() : null);
 
+        if (email != null && userRepository.existsByEmail(email)) {
+            throw new DuplicateResourceException("Email '" + email + "' is already registered to another account.");
+        }
+
         User user = User.builder()
                 .username(request.getUsername().trim())
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
@@ -425,7 +431,7 @@ public class AuthServiceImpl implements AuthService {
         String searchKey = prn.trim();
         String normalizedKey = searchKey.toUpperCase();
 
-        User studentUser = userRepository.findByUsername(normalizedKey)
+        User studentUser = userRepository.findFirstByUsernameIgnoreCase(normalizedKey)
                 .orElseGet(() -> {
                     // Check if lookup key matches student_profiles PRN or Roll Number
                     if (studentProfileRepository != null) {

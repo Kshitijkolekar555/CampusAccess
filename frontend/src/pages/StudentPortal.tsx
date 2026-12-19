@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { queryClient } from '../lib/queryClient';
 import { authApi } from '../api/auth';
 import { studentApi } from '../api/student';
 import {
@@ -135,6 +136,7 @@ export const StudentPortal: React.FC = () => {
         toast.error(`This account is not a student account (role: ${role}). Use the appropriate portal.`);
         return;
       }
+      queryClient.clear();
       setAuth(data.user, data.accessToken, data.refreshToken);
       toast.success(`Welcome back, ${data.user.fullName}!`);
       navigate('/dashboard', { replace: true });

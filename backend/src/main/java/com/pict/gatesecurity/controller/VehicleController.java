@@ -5,6 +5,7 @@ import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.vehicle.*;
 import com.pict.gatesecurity.entity.enums.VehicleCategory;
 import com.pict.gatesecurity.service.VehicleService;
+import com.pict.gatesecurity.util.ValidationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,6 +28,13 @@ import org.springframework.web.bind.annotation.*;
 public class VehicleController {
 
     private final VehicleService vehicleService;
+
+    private static final java.util.Set<String> ALLOWED_VEHICLE_SORT_FIELDS = java.util.Set.of(
+            "id", "registrationNumber", "category", "isBlacklisted", "createdAt"
+    );
+    private static final java.util.Set<String> ALLOWED_LOG_SORT_FIELDS = java.util.Set.of(
+            "id", "entryTime", "exitTime", "createdAt", "actionTime"
+    );
 
     @PostMapping("/register")
     @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
@@ -91,7 +99,7 @@ public class VehicleController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_VEHICLE_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<VehicleResponse> vehiclePage = vehicleService.getVehicles(query, category, isBlacklisted, pageable);
@@ -110,7 +118,7 @@ public class VehicleController {
             @RequestParam(defaultValue = "entryTime") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_LOG_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<VehicleLogResponse> logPage = vehicleService.getVehicleLogs(vehicleId, gateId, isInside, pageable);

@@ -24,6 +24,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { normalizePhone, validatePhone } from '../utils/validation';
 
 export const TeacherDashboardView: React.FC = () => {
   const navigate = useNavigate();
@@ -63,7 +64,7 @@ export const TeacherDashboardView: React.FC = () => {
     isRefetching: isPendingRefetching,
     refetch: refetchPending,
   } = useQuery<Visitor[]>({
-    queryKey: ['teacher-pending-visitors'],
+    queryKey: ['teacher-pending-visitors', user?.id],
     queryFn: async () => {
       try {
         const res = await visitorApi.getPendingTokens();
@@ -104,7 +105,7 @@ export const TeacherDashboardView: React.FC = () => {
     isLoading: isActiveLoading,
     refetch: refetchActive,
   } = useQuery<Visitor[]>({
-    queryKey: ['teacher-active-visitors'],
+    queryKey: ['teacher-active-visitors', user?.id],
     queryFn: async () => {
       try {
         const res = await visitorApi.getActiveInside();
@@ -205,16 +206,22 @@ export const TeacherDashboardView: React.FC = () => {
       toast.error('Please fill visitor name, mobile, and purpose');
       return;
     }
+    const phoneErr = validatePhone(inviteMobile);
+    if (phoneErr) {
+      toast.error(phoneErr);
+      return;
+    }
 
     setIsSubmittingInvite(true);
     try {
       await visitorApi.requestToken({
         name: inviteName.trim(),
-        mobile: inviteMobile.trim(),
+        mobile: normalizePhone(inviteMobile),
         purpose: `[Pre-Approved Appointment] ${invitePurpose.trim()}`,
         hostName: user?.fullName || 'Faculty Host',
         hostType: 'FACULTY',
         hostDepartment: 'IT',
+        gateId: 1,
         notes: `Pre-approved by Faculty @${user?.username} for ${inviteDate}`,
       });
       toast.success(`Appointment registered for ${inviteName}! Gate terminal can issue pass upon arrival.`);
@@ -536,17 +543,23 @@ export const TeacherDashboardView: React.FC = () => {
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                   <button
+                    type="button"
                     onClick={() => setClearanceModal({ ...clearanceModal, isOpen: false })}
                     className="px-3.5 py-2 text-slate-600 font-medium hover:text-slate-900 transition cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       if (!clearanceModal.visitor) return;
                       if (clearanceModal.action === 'APPROVE') {
                         approveMutation.mutate(clearanceModal.visitor.id);
                       } else {
+                        if (!clearanceModal.notes.trim()) {
+                          toast.error('Please enter a reason for denying the visitor request.');
+                          return;
+                        }
                         rejectMutation.mutate(clearanceModal.visitor.id);
                       }
                     }}

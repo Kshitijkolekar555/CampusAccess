@@ -8,6 +8,7 @@ import com.pict.gatesecurity.dto.visitor.VisitorResponse;
 import com.pict.gatesecurity.entity.enums.HostDepartment;
 import com.pict.gatesecurity.entity.enums.HostType;
 import com.pict.gatesecurity.service.VisitorService;
+import com.pict.gatesecurity.util.ValidationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -38,6 +39,11 @@ public class VisitorController {
 
     private final VisitorService visitorService;
     private final com.pict.gatesecurity.service.EndOfDayClosureService endOfDayClosureService;
+
+    private static final java.util.Set<String> ALLOWED_SORT_FIELDS = java.util.Set.of(
+            "id", "name", "mobile", "hostName", "hostType", "hostDepartment",
+            "status", "timeIn", "timeOut", "createdAt", "isBlacklistedMatch"
+    );
 
     @PostMapping("/check-in")
     @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN', 'STAFF')")
@@ -92,7 +98,7 @@ public class VisitorController {
             @RequestParam(defaultValue = "DESC") String sortDir,
             @AuthenticationPrincipal UserDetails userDetails) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<VisitorResponse> visitorPage = visitorService.getVisitors(query, department, hostType, isBlacklisted, activeInside, status, pageable, userDetails.getUsername());

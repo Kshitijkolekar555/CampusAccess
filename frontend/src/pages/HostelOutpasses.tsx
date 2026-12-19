@@ -148,6 +148,7 @@ export const HostelOutpasses: React.FC = () => {
   });
 
   const canReview = user?.role === 'ADMIN' || user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'SECURITY_OFFICER' || user?.role === 'HOSTEL_WARDEN';
+  const canGateOperate = user?.role === 'ADMIN' || user?.role === 'SECURITY_GUARD' || user?.role === 'GUARD' || user?.role === 'SECURITY_OFFICER';
 
   const columns: Column<HostelOutpass>[] = [
     {
@@ -200,13 +201,13 @@ export const HostelOutpasses: React.FC = () => {
             </Button>
           )}
 
-          {canReview && o.status === 'APPROVED' && !o.gateExitAt && (
+          {canGateOperate && o.status === 'APPROVED' && !o.gateExitAt && (
             <Button variant="primary" size="sm" onClick={() => exitMutation.mutate(o.id)} leftIcon={<LogOut className="w-3.5 h-3.5" />}>
               Exit Gate
             </Button>
           )}
 
-          {canReview && o.gateExitAt && !o.actualReturnTime && (
+          {canGateOperate && o.gateExitAt && !o.actualReturnTime && (
             <Button variant="success" size="sm" onClick={() => entryMutation.mutate(o.id)} leftIcon={<LogIn className="w-3.5 h-3.5" />}>
               Return Entry
             </Button>
@@ -327,7 +328,7 @@ export const HostelOutpasses: React.FC = () => {
           <Input label="Student Note / Remarks (Optional)" placeholder="Any extra information for guard or warden..." value={form.studentNote} onChange={(e) => setForm({ ...form, studentNote: e.target.value })} />
           <Input label="Destination Address" required value={form.destination} onChange={(e) => setForm({ ...form, destination: e.target.value })} />
           <div className="flex justify-end gap-3 pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-            <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={createMutation.isPending}>Submit Outpass</Button>
           </div>
         </form>

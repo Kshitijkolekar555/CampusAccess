@@ -41,6 +41,9 @@ export const Guards: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['guards'] });
       setIsCreateOpen(false);
     },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to register guard profile');
+    },
   });
 
   const columns: Column<Guard>[] = [
@@ -112,7 +115,7 @@ export const Guards: React.FC = () => {
             options={gates?.map((g) => ({ label: g.name, value: g.id }))}
           />
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
-            <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={createMutation.isPending}>Register Guard</Button>
           </div>
         </form>

@@ -26,12 +26,18 @@ if exist "venv\Scripts\python.exe" (
     start "CampusAccess Face Service" cmd /k "python -m uvicorn app:app --host 0.0.0.0 --port 8001"
 )
 
+:: Load variables from .env if present (do not hardcode passwords here)
+if exist "%~dp0.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%~dp0.env") do (
+        if not "%%A"=="" if not "%%A:~0,1%"=="#" set "%%A=%%B"
+    )
+)
+
 :: 3. Start Spring Boot Backend Server
-echo [3/4] Initializing Spring Boot Security Backend (Port 8081)...
+echo [3/4] Initializing Spring Boot Security Backend (Port 8080)...
 cd /d "%~dp0backend"
-set "DB_PASSWORD=root"
-set "SPRING_DATASOURCE_PASSWORD=root"
-start "CampusAccess Backend" cmd /k "set SPRING_DATASOURCE_PASSWORD=root && mvn spring-boot:run"
+if "%SPRING_PROFILES_ACTIVE%"=="" set "SPRING_PROFILES_ACTIVE=local"
+start "CampusAccess Backend" cmd /k "mvn spring-boot:run"
 
 :: 4. Start Vite Frontend Client (Port 3002)
 echo [4/4] Initializing Web Client Terminal (Port 3002)...
@@ -42,7 +48,7 @@ echo ===========================================================================
 echo [SUCCESS] All system services dispatched!
 echo.
 echo - Web Terminal:        http://localhost:3002
-echo - Spring Boot API:     http://localhost:8081
+echo - Spring Boot API:     http://localhost:8080
 echo - Face Microservice:   http://localhost:8001/docs
 echo.
 echo For remote laptops/tablets connected to the Gate Wi-Fi, open:

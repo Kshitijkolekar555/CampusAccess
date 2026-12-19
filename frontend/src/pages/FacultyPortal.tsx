@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import { queryClient } from '../lib/queryClient';
 import { authApi } from '../api/auth';
 import { facultyApi } from '../api/faculty';
 import {
@@ -139,6 +140,7 @@ export const FacultyPortal: React.FC = () => {
         toast.error(`This account does not have faculty access (role: ${role}).`);
         return;
       }
+      queryClient.clear();
       setAuth(data.user, data.accessToken, data.refreshToken);
       toast.success(`Welcome back, ${data.user.fullName}!`);
       navigate('/dashboard', { replace: true });
@@ -201,7 +203,8 @@ export const FacultyPortal: React.FC = () => {
 
       toast.success(`Faculty account registered for ${data.user?.fullName || cleanName}!`);
       if (data.accessToken && data.user) {
-        setAuth(data.user, data.accessToken, data.refreshToken);
+        queryClient.clear();
+      setAuth(data.user, data.accessToken, data.refreshToken);
       } else {
         const loginData = await authApi.login({
           username: cleanEmpNo,

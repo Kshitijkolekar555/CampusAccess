@@ -97,4 +97,21 @@ class EndOfDayClosureServiceTest {
         assertEquals(0, closedCount, "Idempotent: No already closed or exited records should be updated");
         verify(visitorRepository, never()).save(any(Visitor.class));
     }
+
+    @Test
+    @DisplayName("Scenario 3: Startup catch-up before closing time uses yesterday cutoff so today visits remain open")
+    void testStartupCatchUpBeforeClosingTimeUsesPreviousDayCutoff() {
+        ReflectionTestUtils.setField(endOfDayClosureService, "closingTimeStr", "23:59:59");
+        when(visitorRepository.findEligibleForEodClosure(any())).thenReturn(List.of());
+
+        endOfDayClosureService.catchUpEodClosureOnStartup();
+
+        org.mockito.ArgumentCaptor<OffsetDateTime> cutoffCaptor = org.mockito.ArgumentCaptor.forClass(OffsetDateTime.class);
+        verify(visitorRepository, times(1)).findEligibleForEodClosure(cutoffCaptor.capture());
+
+        java.time.LocalDate cutoffDate = cutoffCaptor.getValue().atZoneSameInstant(IST).toLocalDate();
+        java.time.LocalDate todayIst = java.time.LocalDate.now(IST);
+        assertEquals(todayIst.minusDays(1), cutoffDate,
+                "Before closing time on startup, EOD catch-up must only target visits from prior days");
+    }
 }

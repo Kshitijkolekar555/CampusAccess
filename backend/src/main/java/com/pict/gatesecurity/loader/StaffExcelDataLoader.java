@@ -1,13 +1,9 @@
 package com.pict.gatesecurity.loader;
 
-import com.pict.gatesecurity.entity.User;
-import com.pict.gatesecurity.entity.enums.UserRole;
-import com.pict.gatesecurity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import org.w3c.dom.Document;
@@ -89,8 +85,8 @@ public class StaffExcelDataLoader implements CommandLineRunner {
                 "PICT Staff List for Visitors Management Project.xlsx",
                 "../PICT Staff List for Visitors Management Project.xlsx",
                 "../../PICT Staff List for Visitors Management Project.xlsx",
-                "c:/Users/purva/OneDrive/Desktop/CampusAccess-BeforeDeployment/PICT Staff List for Visitors Management Project.xlsx",
-                "c:/KshitijKolekar/campusaccesslatest/CampusAccess/PICT Staff List for Visitors Management Project.xlsx"
+                "backend/src/main/resources/data/PICT Staff List for Visitors Management Project.xlsx",
+                "src/main/resources/data/PICT Staff List for Visitors Management Project.xlsx"
         };
         for (String p : possiblePaths) {
             File f = new File(p);

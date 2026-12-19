@@ -66,6 +66,9 @@ export const Users: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       refetch();
     },
+    onError: (err: any) => {
+      toast.error(err.response?.data?.message || 'Failed to update user status');
+    },
   });
 
   const columns: Column<User>[] = [
@@ -167,6 +170,7 @@ export const Users: React.FC = () => {
                 { label: 'SECURITY_GUARD', value: 'SECURITY_GUARD' },
                 { label: 'HOSTEL_WARDEN', value: 'HOSTEL_WARDEN' },
                 { label: 'STAFF', value: 'STAFF' },
+                { label: 'FACULTY', value: 'FACULTY' },
                 { label: 'STUDENT', value: 'STUDENT' },
                 { label: 'VISITOR', value: 'VISITOR' },
               ]}
@@ -177,7 +181,7 @@ export const Users: React.FC = () => {
             <Input label="Phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </div>
           <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 pt-4" style={{ borderTop: '1px solid var(--line)' }}>
-            <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={createMutation.isPending}>Create User</Button>
           </div>
         </form>

@@ -165,7 +165,10 @@ public class VisitorServiceImpl implements VisitorService {
                 throw new BadRequestException("Invalid pass code format: " + request.getPassCode());
             }
         } else if (StringUtils.hasText(request.getMobile())) {
-            visitor = visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(request.getMobile())
+            String cleanMobile = com.pict.gatesecurity.util.ValidationUtil.normalizePhone(request.getMobile());
+            visitor = visitorRepository.findFirstByMobileAndStatusNotInAndTimeOutIsNullOrderByTimeInDesc(
+                            cleanMobile, List.of(PassStatus.PENDING, PassStatus.REJECTED, PassStatus.AUTO_CLOSED_EOD))
+                    .or(() -> visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(cleanMobile))
                     .orElseThrow(() -> new ResourceNotFoundException("Active visitor with mobile: " + request.getMobile()));
         } else {
             throw new BadRequestException("Must provide visitorId, passCode, or mobile to check out");
@@ -621,8 +624,12 @@ public class VisitorServiceImpl implements VisitorService {
         if (visitor.getTimeOut() != null) {
             throw new BadRequestException("Visit has already been completed/closed at " + visitor.getTimeOut());
         }
-        String cleanMobile = visitor.getMobile();
-        visitorRepository.findFirstByMobileAndTimeOutIsNullOrderByTimeInDesc(cleanMobile)
+        if (visitor.getStatus() != PassStatus.PENDING) {
+            throw new BadRequestException("Visitor token cannot be approved from status: " + visitor.getStatus());
+        }
+        String cleanMobile = com.pict.gatesecurity.util.ValidationUtil.normalizePhone(visitor.getMobile());
+        visitorRepository.findFirstByMobileAndStatusNotInAndTimeOutIsNullOrderByTimeInDesc(
+                        cleanMobile, List.of(PassStatus.PENDING, PassStatus.REJECTED, PassStatus.AUTO_CLOSED_EOD))
                 .ifPresent(v -> {
                     if (!v.getId().equals(visitor.getId())) {
                         throw new BadRequestException("Visitor with mobile " + cleanMobile
@@ -649,6 +656,9 @@ public class VisitorServiceImpl implements VisitorService {
     public VisitorResponse rejectToken(Long id, String performingUsername) {
         Visitor visitor = visitorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Visitor", "id", id));
+        if (visitor.getStatus() != PassStatus.PENDING) {
+            throw new BadRequestException("Only PENDING visitor tokens can be rejected. Current status: " + visitor.getStatus());
+        }
         visitor.setStatus(PassStatus.REJECTED);
         visitor.setTimeOut(OffsetDateTime.now());
         visitor.setNotes((visitor.getNotes() != null ? visitor.getNotes() + " | " : "") + "Rejected by Guard @" + performingUsername);

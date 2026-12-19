@@ -62,9 +62,11 @@ public class EndOfDayClosureService {
     public void catchUpEodClosureOnStartup() {
         try {
             ZoneId zone = ZoneId.of(campusTimezone);
-            LocalDate today = LocalDate.now(zone);
+            ZonedDateTime nowZoned = ZonedDateTime.now(zone);
             LocalTime closingTime = LocalTime.parse(closingTimeStr);
-            OffsetDateTime cutoff = ZonedDateTime.of(today, closingTime, zone).toOffsetDateTime();
+            ZonedDateTime todayClosing = ZonedDateTime.of(nowZoned.toLocalDate(), closingTime, zone);
+            // If server boots before today's closing time, only catch up past visits from before yesterday's closing cutoff
+            OffsetDateTime cutoff = (nowZoned.isBefore(todayClosing) ? todayClosing.minusDays(1) : todayClosing).toOffsetDateTime();
 
             // Catch-up closes any visits from prior days or before today's closing cutoff
             log.info("EOD Startup Catch-Up: Checking for unclosed visits prior to cutoff {} ({})", cutoff, campusTimezone);

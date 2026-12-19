@@ -41,7 +41,7 @@ public class StudentVerificationServiceImpl implements StudentVerificationServic
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public StudentVerificationResponse identifyAndVerifyStudentFace(MultipartFile photo, String performingUsername) {
         if (photo == null || photo.isEmpty()) {
             throw new BadRequestException("Live camera frame photo is required for face identification");
@@ -142,7 +142,7 @@ public class StudentVerificationServiceImpl implements StudentVerificationServic
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public StudentVerificationResponse verifyStudentManual(String query, String performingUsername) {
         if (!StringUtils.hasText(query)) {
             throw new BadRequestException("PRN or username query is required for manual student lookup");

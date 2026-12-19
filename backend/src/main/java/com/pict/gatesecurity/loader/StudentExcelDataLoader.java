@@ -25,7 +25,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 @Component
-@Order(10)
+@Order(13)
 @RequiredArgsConstructor
 @Slf4j
 public class StudentExcelDataLoader implements CommandLineRunner {
@@ -36,6 +36,11 @@ public class StudentExcelDataLoader implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         try {
+            // Skip legacy TE E&TCE Excel fallback when main dataset is already loaded
+            if (authorizedStudentRepository.count() > 0) {
+                log.info("StudentExcelDataLoader: Authorized students already seeded from main dataset; skipping legacy Excel fallback.");
+                return;
+            }
             File excelFile = findExcelFile();
             if (excelFile == null || !excelFile.exists()) {
                 log.info("Student data loader: TE E&TCE.xlsx not found, skipping student seed.");
@@ -100,12 +105,9 @@ public class StudentExcelDataLoader implements CommandLineRunner {
                 "TE E&TCE (1).xlsx",
                 "../TE E&TCE (1).xlsx",
                 "../../TE E&TCE (1).xlsx",
-                "c:/Users/purva/OneDrive/Desktop/CampusAccess-BeforeDeployment/TE E&TCE (1).xlsx",
-                "c:/KshitijKolekar/campusaccesslatest/CampusAccess/TE E&TCE (1).xlsx",
                 "TE E&TCE.xlsx",
                 "../TE E&TCE.xlsx",
-                "../../TE E&TCE.xlsx",
-                "C:/Users/purva/OneDrive/Desktop/CampusAccess-Integration/TE E&TCE.xlsx"
+                "../../TE E&TCE.xlsx"
         };
         for (String p : possiblePaths) {
             File f = new File(p);

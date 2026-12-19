@@ -39,6 +39,8 @@ export interface VisitorWebcamModalProps {
   inline?: boolean;
   /** Optional flag to pre-open the Mobile Lookup bar immediately */
   initialShowMobileLookup?: boolean;
+  /** Whether to show database mobile lookup fallback UI (enabled on guard panel, disabled on public visitor panel) */
+  allowMobileLookup?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -83,6 +85,7 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
   subtitle = 'Biometric check to identify returning visitors — guard must review before confirming',
   inline = false,
   initialShowMobileLookup = false,
+  allowMobileLookup = true,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,7 +111,7 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
   const [qualityIssues, setQualityIssues] = useState<string[]>([]);
 
   // Mobile fallback lookup state
-  const [showMobileLookup, setShowMobileLookup] = useState(initialShowMobileLookup);
+  const [showMobileLookup, setShowMobileLookup] = useState(allowMobileLookup ? initialShowMobileLookup : false);
   const [fallbackMobile, setFallbackMobile] = useState('');
   const [isLookingUpMobile, setIsLookingUpMobile] = useState(false);
 
@@ -268,6 +271,7 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
 
   const handleMobileLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!allowMobileLookup) return;
     const clean = fallbackMobile.trim().replace(/\D/g, '');
     if (clean.length < 10) {
       toast.error('Please enter a valid 10-digit mobile number');
@@ -422,7 +426,7 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
     setRecognitionResult(null);
     setQualityIssues([]);
     setIsRecognizing(false);
-    setShowMobileLookup(initialShowMobileLookup);
+    setShowMobileLookup(allowMobileLookup ? initialShowMobileLookup : false);
   };
 
   const handleClose = () => {
@@ -722,7 +726,9 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
                     </span>
                     <p className="font-semibold text-xs text-slate-200">Manual verification required</p>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Multiple records share similar features. Please continue with manual registration or mobile lookup.
+                      {allowMobileLookup
+                        ? 'Multiple records share similar features. Please continue with manual registration or mobile lookup.'
+                        : 'Multiple records share similar features. Please continue with manual registration.'}
                     </p>
                   </div>
                 </div>
@@ -753,7 +759,9 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
                       Visitor face not recognized yet.
                     </p>
                     <p className="text-xs text-slate-300 mt-1">
-                      You can fetch previous details by mobile number below, or proceed to register them as a new visitor.
+                      {allowMobileLookup
+                        ? 'You can fetch previous details by mobile number below, or proceed to register them as a new visitor.'
+                        : 'Please proceed to register as a new visitor.'}
                     </p>
                   </div>
                 </div>
@@ -762,8 +770,8 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
           )}
         </div>
 
-        {/* ── Mobile Lookup Fallback Bar (When Face Not Matched / Always Available) ── */}
-        {(showMobileLookup || (recognitionResult && !recognitionResult.matched)) && (
+        {/* ── Mobile Lookup Fallback Bar (Guard panel only) ── */}
+        {allowMobileLookup && (showMobileLookup || (recognitionResult && !recognitionResult.matched)) && (
           <div className="p-3 bg-indigo-50/70 border border-indigo-200 rounded-xl">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
@@ -821,16 +829,18 @@ export const VisitorWebcamModal: React.FC<VisitorWebcamModalProps> = ({
               </Button>
             )}
 
-            {/* Manual entry or Mobile lookup shortcuts */}
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Phone className="w-3.5 h-3.5 text-indigo-600" />}
-              onClick={() => setShowMobileLookup((prev) => !prev)}
-              className="flex-1 sm:flex-initial whitespace-nowrap"
-            >
-              {showMobileLookup ? 'Hide Mobile Lookup' : 'Lookup by Mobile'}
-            </Button>
+            {/* Mobile lookup shortcut (Guard panel only) */}
+            {allowMobileLookup && (
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Phone className="w-3.5 h-3.5 text-indigo-600" />}
+                onClick={() => setShowMobileLookup((prev) => !prev)}
+                className="flex-1 sm:flex-initial whitespace-nowrap"
+              >
+                {showMobileLookup ? 'Hide Mobile Lookup' : 'Lookup by Mobile'}
+              </Button>
+            )}
           </div>
 
           {/* Right: scan / proceed */}
