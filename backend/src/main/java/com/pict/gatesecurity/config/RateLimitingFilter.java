@@ -1,5 +1,7 @@
 package com.pict.gatesecurity.config;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.FilterChain;
@@ -13,13 +15,17 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    private final Map<String, Bucket> cache = new ConcurrentHashMap<>();
+    private static final int MAX_CACHE_SIZE = 10_000;
+    private static final Duration CACHE_EXPIRE_AFTER_ACCESS = Duration.ofMinutes(10);
+
+    private final Cache<String, Bucket> cache = Caffeine.newBuilder()
+            .maximumSize(MAX_CACHE_SIZE)
+            .expireAfterAccess(CACHE_EXPIRE_AFTER_ACCESS)
+            .build();
 
     private Bucket createNewBucket() {
         Bandwidth limit = Bandwidth.builder()
@@ -37,7 +43,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
         if (request.getRequestURI().endsWith("/auth/login")) {
             String clientIp = getClientIP(request);
-            Bucket bucket = cache.computeIfAbsent(clientIp, k -> createNewBucket());
+            Bucket bucket = cache.get(clientIp, k -> createNewBucket());
 
             if (!bucket.tryConsume(1)) {
                 response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());

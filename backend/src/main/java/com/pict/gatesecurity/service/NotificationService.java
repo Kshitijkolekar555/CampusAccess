@@ -28,6 +28,10 @@ public interface NotificationService {
 
     void sendOutpassRejected(User user, String studentName, Long outpassId, String reason);
 
+    void sendOutpassSubmitted(User user, String studentName, Long outpassId);
+
+    void sendOutpassReturned(User user, String studentName, Long outpassId);
+
     void sendSecurityAlert(User recipient, String message);
 
     void retryFailedNotifications();
@@ -42,4 +46,6 @@ public interface NotificationService {
     NotificationResponse resendNotification(Long id);
 
     void deleteNotification(Long id);
+
+    java.util.List<NotificationResponse> getMyNotifications(String username);
 }

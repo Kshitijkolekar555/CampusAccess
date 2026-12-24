@@ -31,7 +31,7 @@ public class User {
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, columnDefinition = "user_role")
+    @Column(nullable = false)
     private UserRole role;
 
     @Column(name = "full_name", nullable = false, length = 150)
@@ -46,6 +46,10 @@ public class User {
     @Column(nullable = false)
     @Builder.Default
     private Boolean active = true;
+
+    @Column(name = "is_late_comer_permitted", nullable = false)
+    @Builder.Default
+    private Boolean isLateComerPermitted = true;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

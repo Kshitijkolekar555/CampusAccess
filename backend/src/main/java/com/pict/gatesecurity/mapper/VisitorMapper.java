@@ -37,13 +37,16 @@ public class VisitorMapper {
                 .timeOut(visitor.getTimeOut())
                 .idProofType(visitor.getIdProofType())
                 .idProofNumber(visitor.getIdProofNumber())
-                .photoUrl(visitor.getPhotoUrl())
+                .photoUrl(visitor.getPhotoUrl() != null && !visitor.getPhotoUrl().isBlank() ? visitor.getPhotoUrl() : visitor.getPhotoPath())
+                .faceId(visitor.getFaceId())
                 .isBlacklistedMatch(visitor.getIsBlacklistedMatch())
                 .notes(visitor.getNotes())
                 .createdAt(visitor.getCreatedAt())
                 .createdByUsername(visitor.getCreatedBy() != null ? visitor.getCreatedBy().getUsername() : null)
                 .passNumber(passNumber)
                 .qrCodeDataUrl(qrCodeDataUrl)
+                .faceEnrolled(visitor.getFaceId() != null && !visitor.getFaceId().isBlank())
+                .status(visitor.getStatus() != null ? visitor.getStatus() : com.pict.gatesecurity.entity.enums.PassStatus.APPROVED)
                 .build();
     }
 }

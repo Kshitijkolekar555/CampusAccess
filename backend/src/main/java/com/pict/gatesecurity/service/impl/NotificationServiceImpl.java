@@ -37,6 +37,7 @@ public class NotificationServiceImpl implements NotificationService {
     private final NotificationMapper notificationMapper;
     private final EmailService emailService;
     private final TemplateEngine templateEngine;
+    private final com.pict.gatesecurity.repository.UserRepository userRepository;
 
     @Override
     @Transactional
@@ -80,10 +81,12 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     private void send(Notification notification) {
-        String subject = notification.getSubject();
-        String body = notification.getBody();
-        Notification saved = notificationRepository.save(notification);
-        sendAsync(saved);
+        try {
+            Notification saved = notificationRepository.save(notification);
+            sendAsync(saved);
+        } catch (Exception e) {
+            log.warn("Failed to save or send notification: {}", e.getMessage());
+        }
     }
 
     @Override
@@ -118,17 +121,24 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     @Transactional
     public void sendAccountCreatedEmail(User user) {
-        Context context = new Context();
-        context.setVariable("name", user.getFullName());
-        context.setVariable("username", user.getUsername());
-        context.setVariable("role", user.getRole().name());
+        if (user == null || user.getEmail() == null || user.getEmail().isBlank()) {
+            return;
+        }
+        try {
+            Context context = new Context();
+            context.setVariable("name", user.getFullName());
+            context.setVariable("username", user.getUsername());
+            context.setVariable("role", user.getRole().name());
 
-        String subject = "Welcome to PICT Gate Security";
-        String body = templateEngine.process("email/account-created", context);
+            String subject = "Welcome to PICT Gate Security";
+            String body = templateEngine.process("email/account-created", context);
 
-        Notification notification = buildNotification(user, user.getEmail(),
-                NotificationEventType.ACCOUNT_CREATED, subject, body);
-        send(notification);
+            Notification notification = buildNotification(user, user.getEmail(),
+                    NotificationEventType.ACCOUNT_CREATED, subject, body);
+            send(notification);
+        } catch (Exception e) {
+            log.warn("Failed to send account-created email for {}: {}", user.getUsername(), e.getMessage());
+        }
     }
 
     @Override
@@ -190,6 +200,28 @@ public class NotificationServiceImpl implements NotificationService {
 
         Notification notification = buildNotification(user, user.getEmail(),
                 NotificationEventType.HOSTEL_OUTPASS_REJECTED, subject, body);
+        send(notification);
+    }
+
+    @Override
+    @Transactional
+    public void sendOutpassSubmitted(User user, String studentName, Long outpassId) {
+        if (user == null) return;
+        String subject = "Hostel Outpass Submitted";
+        String body = "Dear " + studentName + ", your outpass request #" + outpassId + " has been successfully submitted and is under review.";
+        Notification notification = buildNotification(user, user.getEmail() != null ? user.getEmail() : user.getUsername(),
+                NotificationEventType.HOSTEL_OUTPASS_SUBMITTED, subject, body);
+        send(notification);
+    }
+
+    @Override
+    @Transactional
+    public void sendOutpassReturned(User user, String studentName, Long outpassId) {
+        if (user == null) return;
+        String subject = "Hostel Outpass Closed - Student Returned";
+        String body = "Dear " + studentName + ", your return to campus for outpass #" + outpassId + " has been logged.";
+        Notification notification = buildNotification(user, user.getEmail() != null ? user.getEmail() : user.getUsername(),
+                NotificationEventType.HOSTEL_OUTPASS_RETURNED, subject, body);
         send(notification);
     }
 
@@ -301,6 +333,22 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public void deleteNotification(Long id) {
         notificationRepository.deleteById(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NotificationResponse> getMyNotifications(String username) {
+        if (!org.springframework.util.StringUtils.hasText(username)) {
+            return java.util.List.of();
+        }
+        User user = userRepository.findByUsername(username).orElse(null);
+        if (user == null) {
+            return java.util.List.of();
+        }
+        return notificationRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
+                .stream()
+                .map(notificationMapper::toResponse)
+                .collect(java.util.stream.Collectors.toList());
     }
 
     private Notification buildNotification(User user, String recipient,

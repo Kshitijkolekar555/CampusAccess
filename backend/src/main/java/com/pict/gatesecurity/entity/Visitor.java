@@ -2,6 +2,7 @@ package com.pict.gatesecurity.entity;
 
 import com.pict.gatesecurity.entity.enums.HostDepartment;
 import com.pict.gatesecurity.entity.enums.HostType;
+import com.pict.gatesecurity.entity.enums.PassStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -34,11 +35,11 @@ public class Visitor {
     private String hostName;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "host_type", nullable = false, columnDefinition = "host_type")
+    @Column(name = "host_type", nullable = false)
     private HostType hostType;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "host_department", nullable = false, columnDefinition = "host_department")
+    @Column(name = "host_department", nullable = false)
     private HostDepartment hostDepartment;
 
     /**
@@ -73,6 +74,12 @@ public class Visitor {
     @Column(name = "photo_url", length = 500)
     private String photoUrl;
 
+    @Column(name = "photo_path", length = 500)
+    private String photoPath;
+
+    @Column(name = "face_id", length = 100)
+    private String faceId;
+
     /**
      * True if the visitor's mobile or name matched an entry in the watchlist
      * at the time of check-in.
@@ -80,6 +87,20 @@ public class Visitor {
     @Column(name = "is_blacklisted_match", nullable = false)
     @Builder.Default
     private Boolean isBlacklistedMatch = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 30)
+    @Builder.Default
+    private PassStatus status = PassStatus.APPROVED;
+
+    @Column(name = "closed_at")
+    private OffsetDateTime closedAt;
+
+    @Column(name = "closure_reason", length = 100)
+    private String closureReason;
+
+    @Column(name = "closed_by", length = 50)
+    private String closedBy;
 
     @Column(columnDefinition = "TEXT")
     private String notes;

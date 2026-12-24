@@ -5,6 +5,7 @@ import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.user.*;
 import com.pict.gatesecurity.entity.enums.UserRole;
 import com.pict.gatesecurity.service.UserService;
+import com.pict.gatesecurity.util.ValidationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,6 +29,10 @@ public class UserController {
 
     private final UserService userService;
 
+    private static final java.util.Set<String> ALLOWED_SORT_FIELDS = java.util.Set.of(
+            "id", "username", "fullName", "email", "role", "active", "createdAt", "updatedAt"
+    );
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Create User", description = "Creates a new system user with assigned role (ADMIN only)")
@@ -48,7 +53,7 @@ public class UserController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER')")
     @Operation(summary = "Search & Filter Users", description = "Paginated list of users filtered by query, role, or active status (ADMIN only)")
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getUsers(
             @RequestParam(required = false) String query,
@@ -59,7 +64,7 @@ public class UserController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<UserResponse> userPage = userService.getUsers(query, role, active, pageable);

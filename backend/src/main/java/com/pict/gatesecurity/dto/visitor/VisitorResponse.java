@@ -2,6 +2,7 @@ package com.pict.gatesecurity.dto.visitor;
 
 import com.pict.gatesecurity.entity.enums.HostDepartment;
 import com.pict.gatesecurity.entity.enums.HostType;
+import com.pict.gatesecurity.entity.enums.PassStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -31,10 +32,13 @@ public class VisitorResponse {
     private String idProofType;
     private String idProofNumber;
     private String photoUrl;
+    private String faceId;
     private Boolean isBlacklistedMatch;
     private String notes;
     private OffsetDateTime createdAt;
     private String createdByUsername;
     private String passNumber;
     private String qrCodeDataUrl;
+    private Boolean faceEnrolled;
+    private PassStatus status;
 }

@@ -5,6 +5,7 @@ import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.vehicle.*;
 import com.pict.gatesecurity.entity.enums.VehicleCategory;
 import com.pict.gatesecurity.service.VehicleService;
+import com.pict.gatesecurity.util.ValidationUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,8 +29,15 @@ public class VehicleController {
 
     private final VehicleService vehicleService;
 
+    private static final java.util.Set<String> ALLOWED_VEHICLE_SORT_FIELDS = java.util.Set.of(
+            "id", "registrationNumber", "category", "isBlacklisted", "createdAt"
+    );
+    private static final java.util.Set<String> ALLOWED_LOG_SORT_FIELDS = java.util.Set.of(
+            "id", "entryTime", "exitTime", "createdAt", "actionTime"
+    );
+
     @PostMapping("/register")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Register Vehicle", description = "Registers a vehicle in the system")
     public ResponseEntity<ApiResponse<VehicleResponse>> registerVehicle(
             @Valid @RequestBody VehicleRegisterRequest request,
@@ -40,7 +48,7 @@ public class VehicleController {
     }
 
     @PostMapping("/{vehicleId}/entry")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Record Vehicle Entry", description = "Records vehicle entry through a gate")
     public ResponseEntity<ApiResponse<VehicleLogResponse>> recordEntry(
             @PathVariable Long vehicleId,
@@ -52,7 +60,7 @@ public class VehicleController {
     }
 
     @PutMapping("/logs/{logId}/exit")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Record Vehicle Exit", description = "Records vehicle exit")
     public ResponseEntity<ApiResponse<VehicleLogResponse>> recordExit(
             @PathVariable Long logId,
@@ -63,7 +71,7 @@ public class VehicleController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Get Vehicle by ID", description = "Fetches vehicle details by ID")
     public ResponseEntity<ApiResponse<VehicleResponse>> getVehicleById(@PathVariable Long id) {
         VehicleResponse response = vehicleService.getVehicleById(id);
@@ -71,7 +79,7 @@ public class VehicleController {
     }
 
     @GetMapping("/registration/{registrationNumber}")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Get Vehicle by Registration", description = "Fetches vehicle details by registration number")
     public ResponseEntity<ApiResponse<VehicleResponse>> getVehicleByRegistrationNumber(
             @PathVariable String registrationNumber) {
@@ -80,7 +88,7 @@ public class VehicleController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Search & Filter Vehicles", description = "Paginated list of vehicles filtered by search query, category, or blacklist status")
     public ResponseEntity<ApiResponse<PageResponse<VehicleResponse>>> getVehicles(
             @RequestParam(required = false) String query,
@@ -91,7 +99,7 @@ public class VehicleController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_VEHICLE_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<VehicleResponse> vehiclePage = vehicleService.getVehicles(query, category, isBlacklisted, pageable);
@@ -99,7 +107,7 @@ public class VehicleController {
     }
 
     @GetMapping("/logs")
-    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'SECURITY_OFFICER', 'ADMIN')")
+    @PreAuthorize("hasAnyRole('SECURITY_GUARD', 'GUARD', 'SECURITY_OFFICER', 'ADMIN')")
     @Operation(summary = "Search & Filter Vehicle Logs", description = "Paginated list of vehicle entry/exit logs")
     public ResponseEntity<ApiResponse<PageResponse<VehicleLogResponse>>> getVehicleLogs(
             @RequestParam(required = false) Long vehicleId,
@@ -110,7 +118,7 @@ public class VehicleController {
             @RequestParam(defaultValue = "entryTime") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = ValidationUtil.buildSort(sortBy, sortDir, ALLOWED_LOG_SORT_FIELDS);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<VehicleLogResponse> logPage = vehicleService.getVehicleLogs(vehicleId, gateId, isInside, pageable);

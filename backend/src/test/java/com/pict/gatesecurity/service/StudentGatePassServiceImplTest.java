@@ -220,10 +220,11 @@ class StudentGatePassServiceImplTest {
     @Test
     void getPassById_shouldSucceed() {
         when(studentGatePassRepository.findById(1L)).thenReturn(Optional.of(testPass));
+        when(userRepository.findByUsername("guard1")).thenReturn(Optional.of(TEST_USER_GUARD()));
         when(studentGatePassMapper.toResponse(testPass)).thenReturn(StudentGatePassResponse.builder()
                 .id(1L).studentName("Test Student").build());
 
-        StudentGatePassResponse response = passService.getPassById(1L);
+        StudentGatePassResponse response = passService.getPassById(1L, "guard1");
 
         assertNotNull(response);
         assertEquals("Test Student", response.getStudentName());
@@ -233,7 +234,49 @@ class StudentGatePassServiceImplTest {
     void getPassById_shouldFailWhenNotFound() {
         when(studentGatePassRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThrows(ResourceNotFoundException.class, () -> passService.getPassById(99L));
+        assertThrows(ResourceNotFoundException.class, () -> passService.getPassById(99L, "guard1"));
+    }
+
+    @Test
+    void createPass_byStudent_shouldEnforceAuthenticatedPrnInsteadOfSpoofedRequestPrn() {
+        User studentUser = User.builder()
+                .id(10L)
+                .username("f24it032")
+                .fullName("Riya Student")
+                .role(UserRole.STUDENT)
+                .active(true)
+                .build();
+
+        OffsetDateTime future = OffsetDateTime.now().plusHours(1);
+        StudentGatePassRequest request = StudentGatePassRequest.builder()
+                .studentName("Riya Student")
+                .studentPrn("SPOOFED999")
+                .purpose("Medical")
+                .destination("Hospital")
+                .departureTime(future)
+                .expectedReturnTime(future.plusHours(3))
+                .build();
+
+        when(userRepository.findByUsername("f24it032")).thenReturn(Optional.of(studentUser));
+        when(studentGatePassRepository.save(any(StudentGatePass.class))).thenAnswer(inv -> {
+            StudentGatePass saved = inv.getArgument(0);
+            saved.setId(99L);
+            return saved;
+        });
+        when(studentGatePassMapper.toResponse(any(StudentGatePass.class))).thenAnswer(inv -> {
+            StudentGatePass p = inv.getArgument(0);
+            return StudentGatePassResponse.builder()
+                    .id(p.getId())
+                    .studentPrn(p.getStudentPrn())
+                    .status(p.getStatus())
+                    .build();
+        });
+
+        StudentGatePassResponse response = passService.createPass(request, "f24it032");
+
+        assertNotNull(response);
+        assertEquals("F24IT032", response.getStudentPrn(),
+                "Student caller must not be allowed to spoof another student's PRN");
     }
 
     private User TEST_USER_GUARD() {

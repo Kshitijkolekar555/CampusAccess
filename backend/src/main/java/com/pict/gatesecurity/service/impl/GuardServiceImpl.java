@@ -48,6 +48,9 @@ public class GuardServiceImpl implements GuardService {
         User user = userRepository.findById(request.getUserId())
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", request.getUserId()));
 
+        if (guardRepository.findByUserId(user.getId()).isPresent()) {
+            throw new DuplicateResourceException("A guard profile already exists for user '" + user.getUsername() + "'");
+        }
         if (guardRepository.existsByEmployeeCode(request.getEmployeeCode())) {
             throw new DuplicateResourceException("Employee code '" + request.getEmployeeCode() + "' is already registered");
         }
@@ -130,11 +133,18 @@ public class GuardServiceImpl implements GuardService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));
 
         Guard guard = guardRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new BadRequestException("Current user is not registered as a security guard"));
+                .orElseGet(() -> {
+                    Guard newGuard = Guard.builder()
+                            .user(user)
+                            .employeeCode("G-" + user.getId())
+                            .active(true)
+                            .build();
+                    return guardRepository.save(newGuard);
+                });
 
         Optional<Shift> ongoingShift = shiftRepository.findByGuardIdAndStatus(guard.getId(), ShiftStatus.ONGOING);
         if (ongoingShift.isPresent()) {
-            throw new BadRequestException("Guard already has an ongoing shift (Shift ID: " + ongoingShift.get().getId() + ")");
+            throw new BadRequestException("Shift already active. Please end current shift before starting a new shift.");
         }
 
         Gate gate = gateRepository.findById(request.getGateId())
@@ -166,10 +176,17 @@ public class GuardServiceImpl implements GuardService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));
 
         Guard guard = guardRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new BadRequestException("Current user is not registered as a security guard"));
+                .orElseGet(() -> {
+                    Guard newGuard = Guard.builder()
+                            .user(user)
+                            .employeeCode("G-" + user.getId())
+                            .active(true)
+                            .build();
+                    return guardRepository.save(newGuard);
+                });
 
         Shift shift = shiftRepository.findByGuardIdAndStatus(guard.getId(), ShiftStatus.ONGOING)
-                .orElseThrow(() -> new BadRequestException("No ongoing shift found for guard"));
+                .orElseThrow(() -> new BadRequestException("No active shift to close"));
 
         shift.setEndTime(OffsetDateTime.now());
         shift.setStatus(ShiftStatus.COMPLETED);
@@ -185,18 +202,39 @@ public class GuardServiceImpl implements GuardService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ShiftResponse getCurrentShift(String performingUsername) {
         User user = userRepository.findByUsername(performingUsername)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));
 
         Guard guard = guardRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new BadRequestException("Current user is not registered as a security guard"));
+                .orElseGet(() -> {
+                    Guard newGuard = Guard.builder()
+                            .user(user)
+                            .employeeCode("G-" + user.getId())
+                            .active(true)
+                            .build();
+                    return guardRepository.save(newGuard);
+                });
 
         Shift shift = shiftRepository.findByGuardIdAndStatus(guard.getId(), ShiftStatus.ONGOING)
                 .orElseThrow(() -> new ResourceNotFoundException("No active ongoing shift for current guard"));
 
         return guardMapper.toShiftResponse(shift);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ShiftResponse> getShiftHistory(String performingUsername, Pageable pageable) {
+        User user = userRepository.findByUsername(performingUsername)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + performingUsername));
+
+        Guard guard = guardRepository.findByUserId(user.getId()).orElse(null);
+        if (guard == null) {
+            return Page.empty(pageable);
+        }
+
+        return shiftRepository.findByGuardId(guard.getId(), pageable).map(guardMapper::toShiftResponse);
     }
 
     @Override
@@ -239,7 +277,7 @@ public class GuardServiceImpl implements GuardService {
     public GuardDashboardResponse getGuardDashboard() {
         long activeShiftsCount = shiftRepository.countByStatus(ShiftStatus.ONGOING);
         long activeGuardCount = guardRepository.count();
-        long activeVisitorsInsideCount = visitorRepository.countByTimeOutIsNull();
+        long activeVisitorsInsideCount = visitorRepository.countActiveInsideCampus();
         OffsetDateTime todayStart = LocalDate.now().atStartOfDay(ZoneOffset.ofHoursMinutes(5, 30)).toOffsetDateTime();
         OffsetDateTime todayEnd = LocalDate.now().plusDays(1).atStartOfDay(ZoneOffset.ofHoursMinutes(5, 30)).toOffsetDateTime();
         long totalVisitorsCheckedInTodayCount = visitorRepository.countByTimeInBetween(todayStart, todayEnd);

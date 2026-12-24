@@ -5,6 +5,7 @@ import com.pict.gatesecurity.common.PageResponse;
 import com.pict.gatesecurity.dto.notification.NotificationResponse;
 import com.pict.gatesecurity.entity.enums.NotificationEventType;
 import com.pict.gatesecurity.entity.enums.NotificationStatus;
+import com.pict.gatesecurity.exception.BadRequestException;
 import com.pict.gatesecurity.service.NotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -19,15 +20,36 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.OffsetDateTime;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/api/v1/notifications")
 @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('ADMIN', 'SECURITY_OFFICER')")
-@Tag(name = "Notification Management", description = "View and manage notification history (ADMIN, SECURITY_OFFICER)")
+@PreAuthorize("hasRole('ADMIN')")
+@Tag(name = "Notification Management", description = "View and manage notification history across campus roles")
 public class NotificationController {
 
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of(
+            "id", "recipient", "eventType", "status", "type", "retryCount", "sentAt", "lastAttemptAt", "createdAt", "updatedAt"
+    );
+
     private final NotificationService notificationService;
+
+    private Sort buildValidatedSort(String sortBy, String sortDir) {
+        if (sortBy == null || !ALLOWED_SORT_FIELDS.contains(sortBy)) {
+            throw new BadRequestException("Invalid sortBy field: " + sortBy);
+        }
+        return "ASC".equalsIgnoreCase(sortDir) ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+    }
+
+    @GetMapping("/my")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SECURITY_OFFICER', 'SECURITY_GUARD', 'GUARD', 'STAFF', 'HOSTEL_WARDEN', 'STUDENT', 'FACULTY')")
+    @Operation(summary = "Get My Notifications", description = "Fetches recent in-app notifications for authenticated user")
+    public ResponseEntity<ApiResponse<java.util.List<NotificationResponse>>> getMyNotifications(
+            @org.springframework.security.core.annotation.AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails userDetails) {
+        java.util.List<NotificationResponse> list = notificationService.getMyNotifications(userDetails.getUsername());
+        return ResponseEntity.ok(ApiResponse.success(list));
+    }
 
     @GetMapping
     @Operation(summary = "List Notifications", description = "Paginated list with filtering by recipient, event type, status, and date range")
@@ -42,7 +64,7 @@ public class NotificationController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = buildValidatedSort(sortBy, sortDir);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<NotificationResponse> notifications = notificationService
@@ -66,7 +88,7 @@ public class NotificationController {
             @RequestParam(defaultValue = "createdAt") String sortBy,
             @RequestParam(defaultValue = "DESC") String sortDir) {
 
-        Sort sort = sortDir.equalsIgnoreCase("ASC") ? Sort.by(sortBy).ascending() : Sort.by(sortBy).descending();
+        Sort sort = buildValidatedSort(sortBy, sortDir);
         Pageable pageable = PageRequest.of(page, size, sort);
 
         Page<NotificationResponse> notifications = notificationService
