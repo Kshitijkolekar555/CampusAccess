@@ -12,6 +12,7 @@ import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { GraduationCap, Plus, CheckCircle2, XCircle, LogOut, LogIn, Search, RefreshCw, Eye, Ticket, ShieldCheck, MapPin, Calendar, Clock, UserCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { StudentPassQrSection } from '../components/passes/StudentPassQrSection';
 
 import { useAuthStore } from '../store/authStore';
 
@@ -346,17 +347,15 @@ export const StudentPasses: React.FC = () => {
               </Button>
             )}
 
-            {(p.displayStatus === 'APPROVED' || p.displayStatus === 'ACTIVE' || p.displayStatus === 'COMPLETED') && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setViewCardPass(p)}
-                leftIcon={<Eye className="w-3.5 h-3.5" />}
-                className="text-indigo-600 hover:text-indigo-700"
-              >
-                Pass Card
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setViewCardPass(p)}
+              leftIcon={<Eye className="w-3.5 h-3.5" />}
+              className="text-indigo-600 hover:text-indigo-700"
+            >
+              Pass Card
+            </Button>
           </div>
         );
       },
@@ -676,6 +675,15 @@ export const StudentPasses: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Official QR Pass Section */}
+            <StudentPassQrSection
+              qrEligible={viewCardPass.qrEligible}
+              qrCodeDataUrl={viewCardPass.qrCodeDataUrl}
+              status={viewCardPass.rawStatus || viewCardPass.displayStatus}
+              passRef={viewCardPass.displayPassNumber}
+              compact
+            />
 
             {/* Footer Action */}
             <div className="flex justify-end pt-3 border-t border-slate-100">

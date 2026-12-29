@@ -11,6 +11,7 @@ import com.pict.gatesecurity.entity.Visitor;
 import com.pict.gatesecurity.repository.VisitorRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -26,6 +27,9 @@ public class DataInitializer implements CommandLineRunner {
     private final StudentProfileRepository studentProfileRepository;
     private final VisitorRepository visitorRepository;
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${app.data-init.reset-existing-passwords:true}")
+    private boolean resetExistingPasswords = true;
 
     @Override
     @Transactional
@@ -93,8 +97,10 @@ public class DataInitializer implements CommandLineRunner {
 
         userRepository.findByUsername("guard1@123").ifPresentOrElse(
             u -> {
-                u.setPasswordHash(passwordEncoder.encode("Guard123_"));
-                userRepository.save(u);
+                if (resetExistingPasswords) {
+                    u.setPasswordHash(passwordEncoder.encode("Guard123_"));
+                    userRepository.save(u);
+                }
             },
             () -> {
                 userRepository.save(User.builder()

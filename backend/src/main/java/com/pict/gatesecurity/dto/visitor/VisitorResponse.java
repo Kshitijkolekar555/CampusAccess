@@ -38,7 +38,10 @@ public class VisitorResponse {
     private OffsetDateTime createdAt;
     private String createdByUsername;
     private String passNumber;
+    private Boolean qrEligible;
     private String qrCodeDataUrl;
+    private OffsetDateTime qrIssuedAt;
+    private String portalAccessToken;
     private Boolean faceEnrolled;
     private PassStatus status;
 }

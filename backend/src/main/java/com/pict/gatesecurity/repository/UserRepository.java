@@ -1,10 +1,13 @@
 package com.pict.gatesecurity.repository;
 
 import com.pict.gatesecurity.entity.User;
+import com.pict.gatesecurity.entity.enums.UserRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -15,6 +18,8 @@ public interface UserRepository extends JpaRepository<User, Long>, JpaSpecificat
     Optional<User> findFirstByUsernameIgnoreCase(String username);
 
     Optional<User> findFirstByOrderByIdAsc();
+
+    List<User> findByRoleIn(Collection<UserRole> roles);
 
     Optional<User> findByEmail(String email);
 

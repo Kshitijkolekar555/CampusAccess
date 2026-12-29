@@ -28,5 +28,6 @@ public interface VisitorService {
     VisitorResponse approveToken(Long id, String performingUsername);
     VisitorResponse rejectToken(Long id, String performingUsername);
     VisitorResponse getMyActiveToken(String performingUsername);
+    VisitorResponse getVisitorByPortalAccessToken(String portalAccessToken);
     List<VisitorResponse> getMyPendingRequests(String username);
 }

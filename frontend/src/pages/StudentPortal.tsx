@@ -102,6 +102,8 @@ export const StudentPortal: React.FC = () => {
   const [loading, setLoading]     = useState(false);
   const [isForgot, setIsForgot]   = useState(false);
   const [forgotId, setForgotId]   = useState('');
+  const [verifyHint, setVerifyHint] = useState<string | null>(null);
+  const [activationNotice, setActivationNotice] = useState<string | null>(null);
 
   // register fields
   const [regName, setRegName]     = useState('');
@@ -128,6 +130,7 @@ export const StudentPortal: React.FC = () => {
       return;
     }
     setLoading(true);
+    setActivationNotice(null);
     try {
       const data = await authApi.login({ username: u, password, expectedRole: 'STUDENT' });
       const role = data.user?.role;
@@ -139,9 +142,32 @@ export const StudentPortal: React.FC = () => {
       toast.success(`Welcome back, ${data.user.fullName}!`);
       navigate('/dashboard', { replace: true });
     } catch (err: any) {
-      toast.error(err.response?.data?.message || err.message || 'Login failed. Check your credentials.');
+      const msg = err.response?.data?.message || err.message || 'Login failed. Check your credentials.';
+      if (typeof msg === 'string' && msg.toLowerCase().includes('not activated yet')) {
+        setActivationNotice(msg);
+      }
+      toast.error(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyStudentOnBlur = async () => {
+    const id = regUser.trim();
+    if (!id || id.length < 3) {
+      setVerifyHint(null);
+      return;
+    }
+    try {
+      const info = await studentApi.verifyStudentId(id);
+      if (info?.eligible) {
+        setVerifyHint(
+          `Verified institutional record (${info.fullName || id}${info.department ? ` · ${info.department}` : ''}). Enter your matching full name.`
+        );
+      }
+    } catch (err: any) {
+      const msg = err.response?.data?.message;
+      if (msg) setVerifyHint(msg);
     }
   };
 
@@ -413,8 +439,8 @@ export const StudentPortal: React.FC = () => {
           {/* ── LOGIN FORM ──────────────────────────────────────────────────── */}
           {!isForgot && mode === 'LOGIN' && (
             <form onSubmit={handleLogin}>
-              <UInput label="PRN / Student Username" value={username} onChange={setUsername}
-                placeholder="e.g. S25ET043 or student1" icon={<GraduationCap size={15} />}
+              <UInput label="Enrollment No / Roll No / Email" value={username} onChange={setUsername}
+                placeholder="e.g. F260164 or 10101" icon={<GraduationCap size={15} />}
                 required autoComplete="username" />
               <UInput label="Password" type={showPwd ? 'text' : 'password'}
                 value={password} onChange={setPassword} placeholder="••••••••"
@@ -436,6 +462,24 @@ export const StudentPortal: React.FC = () => {
                 {loading ? 'Signing in…' : 'Sign in as Student'}
                 {!loading && <ArrowRight size={14} className="arrow" />}
               </button>
+
+              {activationNotice && (
+                <div style={{ marginTop: 14, padding: '10px 12px', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 3, fontSize: 12, color: '#78350f' }}>
+                  <p style={{ margin: '0 0 6px' }}>{activationNotice}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const match = activationNotice.match(/'([^']+)'/);
+                      if (match?.[1]) setRegUser(match[1]);
+                      setActivationNotice(null);
+                      setMode('SIGNUP');
+                    }}
+                    style={{ background: 'none', border: 'none', padding: 0, color: C.accent, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+                  >
+                    Switch to Create an account →
+                  </button>
+                </div>
+              )}
 
               <div style={{ marginTop: 22, textAlign: 'center', fontSize: 13, color: C.mute }}>
                 Don't have an account?{' '}
@@ -463,19 +507,28 @@ export const StudentPortal: React.FC = () => {
           {!isForgot && mode === 'SIGNUP' && (
             <form onSubmit={handleRegister}>
               <UInput
-                label="Student ID / Enrollment / PRN"
+                label="Enrollment No / Roll No (2026-27)"
                 value={regUser}
-                onChange={setRegUser}
-                placeholder="e.g. S25ET043 or F24ET046"
+                onChange={(v) => {
+                  setRegUser(v);
+                  setVerifyHint(null);
+                }}
+                onBlur={handleVerifyStudentOnBlur}
+                placeholder="e.g. F260164 or 10101"
                 icon={<Shield size={15} />}
                 required
               />
+              {verifyHint && (
+                <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 11.5, color: C.accent, margin: '-12px 0 16px', lineHeight: 1.4 }}>
+                  {verifyHint}
+                </p>
+              )}
 
               <UInput
                 label="Full Name"
                 value={regName}
                 onChange={setRegName}
-                placeholder="e.g. Laxman Basaveshwar Gaidhankar"
+                placeholder="e.g. Tarun Kumar"
                 icon={<GraduationCap size={15} />}
                 required
               />

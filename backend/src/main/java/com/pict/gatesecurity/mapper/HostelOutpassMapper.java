@@ -2,14 +2,40 @@ package com.pict.gatesecurity.mapper;
 
 import com.pict.gatesecurity.dto.outpass.HostelOutpassResponse;
 import com.pict.gatesecurity.entity.HostelOutpass;
+import com.pict.gatesecurity.util.QrCodeGenerator;
+import com.pict.gatesecurity.util.StudentQrTokenService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class HostelOutpassMapper {
+
+    private static final int QR_SIZE_PX = 240;
+
+    private final QrCodeGenerator qrCodeGenerator;
+    private final StudentQrTokenService studentQrTokenService;
 
     public HostelOutpassResponse toResponse(HostelOutpass outpass) {
         if (outpass == null) {
             return null;
+        }
+
+        boolean qrEligible = studentQrTokenService.isHostelOutpassEligible(outpass.getStatus());
+        String qrCodeDataUrl = null;
+        if (qrEligible) {
+            String effectiveToken = studentQrTokenService.resolveToken(
+                    StudentQrTokenService.TYPE_HOSTEL_OUTPASS,
+                    outpass.getQrToken(),
+                    outpass.getId(),
+                    outpass.getCreatedAt()
+            );
+            String payload = studentQrTokenService.buildSignedPayload(
+                    StudentQrTokenService.TYPE_HOSTEL_OUTPASS,
+                    effectiveToken,
+                    outpass.getExpectedReturnTime()
+            );
+            qrCodeDataUrl = qrCodeGenerator.generateQrCodeBase64(payload, QR_SIZE_PX, QR_SIZE_PX);
         }
 
         return HostelOutpassResponse.builder()
@@ -44,6 +70,9 @@ public class HostelOutpassMapper {
                 .isLateReturn(outpass.getIsLateReturn())
                 .createdAt(outpass.getCreatedAt())
                 .createdByUsername(outpass.getCreatedBy() != null ? outpass.getCreatedBy().getUsername() : null)
+                .qrEligible(qrEligible)
+                .qrCodeDataUrl(qrCodeDataUrl)
+                .qrIssuedAt(qrEligible ? outpass.getQrIssuedAt() : null)
                 .build();
     }
 }

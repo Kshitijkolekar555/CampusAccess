@@ -1,5 +1,8 @@
+import axios from 'axios';
 import { api } from './axios';
 import { ApiResponse, PageResponse, Visitor } from '../types';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 export const visitorApi = {
   checkIn: async (data: any) => {
@@ -50,7 +53,9 @@ export const visitorApi = {
       'data',
       new Blob([JSON.stringify(data)], { type: 'application/json' })
     );
-    const res = await api.post<ApiResponse<Visitor>>('/visitors/register-with-photo', formData);
+    const res = await api.post<ApiResponse<Visitor>>('/visitors/register-with-photo', formData, {
+      withCredentials: true,
+    });
     return res.data.data;
   },
 
@@ -68,8 +73,32 @@ export const visitorApi = {
       'data',
       new Blob([JSON.stringify(data)], { type: 'application/json' })
     );
-    const res = await api.post<ApiResponse<Visitor>>('/visitors/request-token', formData);
+    const res = await api.post<ApiResponse<Visitor>>('/visitors/request-token', formData, {
+      withCredentials: true,
+    });
     return res.data.data;
+  },
+
+  getMyPortalPass: async (portalAccessToken?: string | null): Promise<Visitor | null> => {
+    try {
+      const headers = portalAccessToken ? { 'X-Visitor-Token': portalAccessToken } : undefined;
+      const res = await axios.get<ApiResponse<Visitor>>(`${API_BASE_URL}/visitors/my-pass`, {
+        withCredentials: true,
+        headers,
+      });
+      return res.data.data;
+    } catch (err: any) {
+      if (err.response?.status === 401 || err.response?.status === 403 || err.response?.status === 404) {
+        return null;
+      }
+      throw err;
+    }
+  },
+
+  clearMyPortalPass: async (): Promise<void> => {
+    await axios.post(`${API_BASE_URL}/visitors/my-pass/clear`, {}, {
+      withCredentials: true,
+    });
   },
 
   getMyActiveToken: async () => {

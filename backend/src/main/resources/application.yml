@@ -123,6 +123,15 @@ app:
     access-token-expiry-ms: 900000
     refresh-token-expiry-ms: 604800000
 
+  qr:
+    signing-secret: ${QR_SIGNING_SECRET:${JWT_SECRET:local-dev-secret-key-at-least-256-bits-long-pad-if-needed}}
+
+  student-loader:
+    enabled: ${APP_STUDENT_LOADER_ENABLED:true}
+
+  data-init:
+    reset-existing-passwords: ${APP_DATA_INIT_RESET_PASSWORDS:true}
+
   visitor:
     overstay-threshold-hours: 4
     overstay-check-interval-cron: "0 */15 * * * *"

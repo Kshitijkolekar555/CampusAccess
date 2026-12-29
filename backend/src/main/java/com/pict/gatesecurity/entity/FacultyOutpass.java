@@ -48,6 +48,12 @@ public class FacultyOutpass {
     @Column(nullable = false, length = 30)
     private FacultyOutpassStatus status;
 
+    @Column(name = "qr_token", unique = true, length = 64)
+    private String qrToken;
+
+    @Column(name = "qr_issued_at")
+    private OffsetDateTime qrIssuedAt;
+
     @Column(name = "generated_at", nullable = false)
     private OffsetDateTime generatedAt;
 

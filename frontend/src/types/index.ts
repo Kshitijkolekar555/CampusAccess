@@ -114,7 +114,10 @@ export interface Visitor {
   createdAt: string;
   createdByUsername?: string;
   passNumber?: string;
-  qrCodeDataUrl?: string;
+  qrEligible?: boolean;
+  qrCodeDataUrl?: string | null;
+  qrIssuedAt?: string | null;
+  portalAccessToken?: string | null;
   faceEnrolled?: boolean;
   status?: 'PENDING' | 'APPROVED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' | 'REJECTED' | 'EXPIRED' | 'AUTO_CLOSED_EOD';
   closedAt?: string;
@@ -299,6 +302,9 @@ export interface StudentGatePass {
   gateEntryAt?: string;
   createdAt: string;
   createdByUsername?: string;
+  qrEligible?: boolean;
+  qrCodeDataUrl?: string | null;
+  qrIssuedAt?: string | null;
 }
 
 export interface HostelOutpass {
@@ -341,6 +347,9 @@ export interface HostelOutpass {
   isLateReturn: boolean;
   createdAt: string;
   createdByUsername?: string;
+  qrEligible?: boolean;
+  qrCodeDataUrl?: string | null;
+  qrIssuedAt?: string | null;
 }
 
 export interface NotificationItem {
@@ -449,6 +458,9 @@ export interface FacultyOutpass {
   guardNotes?: string | null;
   gateId?: number | null;
   gateName?: string | null;
+  qrEligible?: boolean;
+  qrCodeDataUrl?: string | null;
+  qrIssuedAt?: string | null;
 }
 
 export interface FacultyVerifyResponse {
@@ -495,6 +507,43 @@ export interface StudentRegisterRequest {
   email: string;
   password: string;
   phone?: string;
+}
+
+export interface QrVerifyResponse {
+  valid: boolean;
+  passType: 'SGP' | 'HOP' | 'FAC' | 'VIS';
+  passTypeLabel: string;
+  passId: number;
+  passReference: string;
+  holderName: string;
+  holderIdentifier?: string;
+  departmentOrHost?: string;
+  purpose?: string;
+  currentStatus: string;
+  suggestedAction: 'OUT' | 'IN';
+  actionLabel: string;
+  resultingStatus: string;
+  gateExitAt?: string | null;
+  expectedReturnTime?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface QrScanResponse {
+  success: boolean;
+  passType: 'SGP' | 'HOP' | 'FAC' | 'VIS';
+  passTypeLabel: string;
+  passId: number;
+  passReference: string;
+  holderName: string;
+  direction: 'OUT' | 'IN';
+  previousStatus: string;
+  updatedStatus: string;
+  recordedAt: string;
+  gateId: number;
+  gateName: string;
+  processedBy: string;
+  isLateReturn?: boolean | null;
+  message: string;
 }
 
 

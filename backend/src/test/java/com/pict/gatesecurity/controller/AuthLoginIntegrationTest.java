@@ -1,10 +1,13 @@
 package com.pict.gatesecurity.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.pict.gatesecurity.dto.auth.LoginRequest;
 import com.pict.gatesecurity.dto.faculty.FacultyRegisterRequest;
+import com.pict.gatesecurity.dto.student.StudentRegisterRequest;
 import com.pict.gatesecurity.entity.User;
 import com.pict.gatesecurity.entity.enums.UserRole;
+import com.pict.gatesecurity.repository.AuthorizedStudentRepository;
 import com.pict.gatesecurity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +17,10 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -32,6 +38,9 @@ class AuthLoginIntegrationTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AuthorizedStudentRepository authorizedStudentRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -116,6 +125,57 @@ class AuthLoginIntegrationTest {
                         .content(objectMapper.writeValueAsString(req)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void excelRoster_loads2026StudentsAndSupportsVerifyRegisterLoginAndProfile() throws Exception {
+        assertEquals(4197L, authorizedStudentRepository.count());
+
+        mockMvc.perform(get("/api/v1/auth/student/verify-id")
+                        .param("studentId", "F260164"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.eligible").value(true))
+                .andExpect(jsonPath("$.data.studentId").value("F260164"))
+                .andExpect(jsonPath("$.data.department").value("IT"))
+                .andExpect(jsonPath("$.data.email").doesNotExist());
+
+        StudentRegisterRequest reg = StudentRegisterRequest.builder()
+                .studentId("F260164")
+                .fullName("TARUN KUMAR")
+                .email("tarunkumar.test@pict.edu")
+                .password("Student@2026")
+                .build();
+
+        mockMvc.perform(post("/api/v1/auth/student/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(reg)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.user.role").value("STUDENT"));
+
+        LoginRequest loginReq = LoginRequest.builder()
+                .username("F260164")
+                .password("Student@2026")
+                .expectedRole("STUDENT")
+                .build();
+
+        MvcResult loginResult = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(loginReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.user.role").value("STUDENT"))
+                .andReturn();
+
+        JsonNode root = objectMapper.readTree(loginResult.getResponse().getContentAsString());
+        String token = root.path("data").path("accessToken").asText();
+
+        mockMvc.perform(get("/api/v1/auth/student/my-profile")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.enrollmentNo").value("F260164"))
+                .andExpect(jsonPath("$.data.rollNumber").value("10101"))
+                .andExpect(jsonPath("$.data.department").value("IT"))
+                .andExpect(jsonPath("$.data.className").value("F Y. B.Tech."));
     }
 
     private void assertLoginSuccess(String username, String password, String expectedRole, String returnedRole) throws Exception {

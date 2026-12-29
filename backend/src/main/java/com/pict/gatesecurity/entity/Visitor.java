@@ -93,6 +93,18 @@ public class Visitor {
     @Builder.Default
     private PassStatus status = PassStatus.APPROVED;
 
+    @Column(name = "qr_token", length = 64, unique = true)
+    private String qrToken;
+
+    @Column(name = "qr_issued_at")
+    private OffsetDateTime qrIssuedAt;
+
+    @Column(name = "portal_token_hash", length = 64, unique = true)
+    private String portalTokenHash;
+
+    @Column(name = "portal_token_expires_at")
+    private OffsetDateTime portalTokenExpiresAt;
+
     @Column(name = "closed_at")
     private OffsetDateTime closedAt;
 

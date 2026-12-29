@@ -10,6 +10,7 @@ import com.pict.gatesecurity.repository.*;
 import com.pict.gatesecurity.service.AuditLogService;
 import com.pict.gatesecurity.service.NotificationService;
 import com.pict.gatesecurity.service.StudentGatePassService;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +37,7 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
     private final StudentGatePassMapper studentGatePassMapper;
+    private final StudentQrTokenService studentQrTokenService;
 
     @Override
     @Transactional
@@ -104,12 +106,15 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
             pass.setApprovedBy(approver);
             pass.setApprovalNotes(request.getNotes());
             pass.setWardenApprovedAt(OffsetDateTime.now());
+            assignQrTokenIfMissing(pass);
         } else {
             if (request.getRejectionReason() == null || request.getRejectionReason().isBlank()) {
                 throw new BadRequestException("Rejection reason is required when rejecting a gate pass");
             }
             pass.setStatus(PassStatus.REJECTED);
             pass.setRejectionReason(request.getRejectionReason());
+            pass.setQrToken(null);
+            pass.setQrIssuedAt(null);
         }
 
         StudentGatePass savedPass = studentGatePassRepository.save(pass);
@@ -154,6 +159,7 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
         pass.setStatus(PassStatus.ACTIVE);
         pass.setGate(gate);
         pass.setGateExitAt(OffsetDateTime.now());
+        assignQrTokenIfMissing(pass);
 
         StudentGatePass savedPass = studentGatePassRepository.save(pass);
 
@@ -248,5 +254,17 @@ public class StudentGatePassServiceImpl implements StudentGatePassService {
         };
 
         return studentGatePassRepository.findAll(spec, pageable).map(studentGatePassMapper::toResponse);
+    }
+
+    private void assignQrTokenIfMissing(StudentGatePass pass) {
+        if (pass.getQrToken() != null && !pass.getQrToken().isBlank()) {
+            return;
+        }
+        String token = studentQrTokenService.generateOpaqueToken();
+        while (studentGatePassRepository.existsByQrToken(token)) {
+            token = studentQrTokenService.generateOpaqueToken();
+        }
+        pass.setQrToken(token);
+        pass.setQrIssuedAt(OffsetDateTime.now());
     }
 }

@@ -57,9 +57,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadCredentialsException(BadCredentialsException ex) {
+        String message = (ex.getMessage() != null && !ex.getMessage().isBlank() && !"Bad credentials".equals(ex.getMessage()))
+                ? ex.getMessage()
+                : "Invalid username or password";
         log.warn("Bad credentials attempt");
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ApiResponse.error(HttpStatus.UNAUTHORIZED.value(), "Invalid username or password"));
+                .body(ApiResponse.error(HttpStatus.UNAUTHORIZED.value(), message));
     }
 
     @ExceptionHandler(AccountStatusException.class)

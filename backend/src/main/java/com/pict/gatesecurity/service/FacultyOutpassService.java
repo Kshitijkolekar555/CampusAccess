@@ -21,5 +21,7 @@ public interface FacultyOutpassService {
 
     List<FacultyOutpassResponse> getOutpassHistoryForGuards(String search);
 
+    FacultyOutpassResponse recordFacultyDeparture(Long outpassId, Long gateId, String guardNotes, String guardUsername);
+
     FacultyOutpassResponse confirmFacultyReturn(Long outpassId, FacultyReturnConfirmRequest request, String guardUsername);
 }

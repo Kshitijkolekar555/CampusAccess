@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.Optional;
 import com.pict.gatesecurity.exception.BadRequestException;
 import com.pict.gatesecurity.exception.ResourceNotFoundException;
+import com.pict.gatesecurity.exception.UnauthorizedException;
 import com.pict.gatesecurity.mapper.VisitorMapper;
 import com.pict.gatesecurity.repository.GateRepository;
 import com.pict.gatesecurity.repository.UserRepository;
@@ -55,6 +56,7 @@ import com.pict.gatesecurity.entity.enums.NotificationStatus;
 import com.pict.gatesecurity.entity.enums.NotificationType;
 import com.pict.gatesecurity.repository.NotificationRepository;
 import com.pict.gatesecurity.repository.AuthorizedFacultyRepository;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 
 @Service
 @RequiredArgsConstructor
@@ -70,6 +72,7 @@ public class VisitorServiceImpl implements VisitorService {
     private final FaceRecognitionService faceRecognitionService;
     private final NotificationRepository notificationRepository;
     private final AuthorizedFacultyRepository authorizedFacultyRepository;
+    private final StudentQrTokenService studentQrTokenService;
 
     @Override
     @Transactional
@@ -114,6 +117,7 @@ public class VisitorServiceImpl implements VisitorService {
                         .map(Visitor::getPhotoUrl)
                         .orElse(null);
 
+        OffsetDateTime checkInTime = OffsetDateTime.now();
         Visitor visitor = Visitor.builder()
                 .name(cleanName)
                 .mobile(cleanMobile)
@@ -124,12 +128,15 @@ public class VisitorServiceImpl implements VisitorService {
                 .studentPrn(request.getStudentPrn() != null ? request.getStudentPrn().trim().toUpperCase() : null)
                 .gate(gate)
                 .vehicleNumber(cleanVehicle)
-                .timeIn(OffsetDateTime.now())
+                .timeIn(checkInTime)
                 .timeOut(null)
                 .idProofType(StringUtils.hasText(request.getIdProofType()) ? request.getIdProofType().trim() : "Digital Pass")
                 .idProofNumber(StringUtils.hasText(request.getIdProofNumber()) ? request.getIdProofNumber().trim() : "VT-" + (System.currentTimeMillis() % 1000000))
                 .photoUrl(photoUrlToUse)
                 .isBlacklistedMatch(isBlacklistedMatch)
+                .status(PassStatus.APPROVED)
+                .qrToken(generateUniqueVisitorQrToken())
+                .qrIssuedAt(checkInTime)
                 .notes(request.getNotes())
                 .createdBy(createdBy)
                 .build();
@@ -421,6 +428,10 @@ public class VisitorServiceImpl implements VisitorService {
         List<WatchlistEntry> matches = watchlistRepository.findMatchingEntries(cleanMobile, cleanName);
         boolean isBlacklistedMatch = !matches.isEmpty();
 
+        String rawPortalToken = generateUniquePortalAccessToken();
+        String portalTokenHash = studentQrTokenService.hashPortalAccessToken(rawPortalToken);
+        OffsetDateTime now = OffsetDateTime.now();
+
         Visitor visitor = Visitor.builder()
                 .name(cleanName)
                 .mobile(cleanMobile)
@@ -431,7 +442,7 @@ public class VisitorServiceImpl implements VisitorService {
                 .studentPrn(request.getStudentPrn())
                 .gate(gate)
                 .vehicleNumber(com.pict.gatesecurity.util.ValidationUtil.normalizeVehicleNumber(request.getVehicleNumber()))
-                .timeIn(OffsetDateTime.now())
+                .timeIn(now)
                 .timeOut(null)
                 .idProofType(StringUtils.hasText(request.getIdProofType()) ? request.getIdProofType().trim() : "Digital Pass")
                 .idProofNumber(StringUtils.hasText(request.getIdProofNumber()) ? request.getIdProofNumber().trim() : "VT-" + (System.currentTimeMillis() % 1000000))
@@ -440,6 +451,8 @@ public class VisitorServiceImpl implements VisitorService {
                 .faceId(faceId != null ? faceId : (StringUtils.hasText(request.getPhotoUrl()) ? visitorRepository.findFirstByMobileOrderByTimeInDesc(request.getMobile()).map(Visitor::getFaceId).orElse(null) : null))
                 .isBlacklistedMatch(isBlacklistedMatch)
                 .status(PassStatus.PENDING)
+                .portalTokenHash(portalTokenHash)
+                .portalTokenExpiresAt(now.plusHours(12))
                 .notes(request.getNotes())
                 .createdBy(createdBy)
                 .build();
@@ -453,7 +466,9 @@ public class VisitorServiceImpl implements VisitorService {
                 "faceId", faceId != null ? faceId : "none"
         ));
 
-        return visitorMapper.toResponse(savedVisitor);
+        VisitorResponse response = visitorMapper.toResponse(savedVisitor);
+        response.setPortalAccessToken(rawPortalToken);
+        return response;
     }
 
     @Override
@@ -566,6 +581,10 @@ public class VisitorServiceImpl implements VisitorService {
         List<WatchlistEntry> matches = watchlistRepository.findMatchingEntries(cleanMobile, cleanName);
         boolean isBlacklistedMatch = !matches.isEmpty();
 
+        String rawPortalToken = generateUniquePortalAccessToken();
+        String portalTokenHash = studentQrTokenService.hashPortalAccessToken(rawPortalToken);
+        OffsetDateTime now = OffsetDateTime.now();
+
         Visitor visitor = Visitor.builder()
                 .name(cleanName)
                 .mobile(cleanMobile)
@@ -576,7 +595,7 @@ public class VisitorServiceImpl implements VisitorService {
                 .studentPrn(request.getStudentPrn())
                 .gate(gate)
                 .vehicleNumber(com.pict.gatesecurity.util.ValidationUtil.normalizeVehicleNumber(request.getVehicleNumber()))
-                .timeIn(OffsetDateTime.now())
+                .timeIn(now)
                 .timeOut(null)
                 .idProofType(StringUtils.hasText(request.getIdProofType()) ? request.getIdProofType() : "Digital Token")
                 .idProofNumber(StringUtils.hasText(request.getIdProofNumber()) ? request.getIdProofNumber() : "VT-" + (System.currentTimeMillis() % 1000000))
@@ -585,6 +604,8 @@ public class VisitorServiceImpl implements VisitorService {
                 .faceId(faceId)
                 .isBlacklistedMatch(isBlacklistedMatch)
                 .status(PassStatus.PENDING)
+                .portalTokenHash(portalTokenHash)
+                .portalTokenExpiresAt(now.plusHours(12))
                 .notes(request.getNotes() != null ? request.getNotes() : "Self-requested digital token — pending guard approval")
                 .createdBy(createdBy)
                 .build();
@@ -597,7 +618,9 @@ public class VisitorServiceImpl implements VisitorService {
                 "status", "PENDING"
         ));
 
-        return visitorMapper.toResponse(savedVisitor);
+        VisitorResponse response = visitorMapper.toResponse(savedVisitor);
+        response.setPortalAccessToken(rawPortalToken);
+        return response;
     }
 
     @Override
@@ -616,6 +639,12 @@ public class VisitorServiceImpl implements VisitorService {
         Visitor visitor = visitorRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Visitor", "id", id));
         if (visitor.getStatus() == PassStatus.APPROVED && visitor.getTimeOut() == null) {
+            if (visitor.getQrToken() == null || visitor.getQrToken().isBlank()) {
+                visitor.setQrToken(generateUniqueVisitorQrToken());
+                visitor.setQrIssuedAt(OffsetDateTime.now());
+                Visitor updated = visitorRepository.save(visitor);
+                return visitorMapper.toResponse(updated);
+            }
             return visitorMapper.toResponse(visitor);
         }
         if (visitor.getTimeOut() != null) {
@@ -630,8 +659,13 @@ public class VisitorServiceImpl implements VisitorService {
                     }
                 });
 
+        OffsetDateTime approvedAt = OffsetDateTime.now();
         visitor.setStatus(PassStatus.APPROVED);
-        visitor.setTimeIn(OffsetDateTime.now());
+        visitor.setTimeIn(approvedAt);
+        if (visitor.getQrToken() == null || visitor.getQrToken().isBlank()) {
+            visitor.setQrToken(generateUniqueVisitorQrToken());
+            visitor.setQrIssuedAt(approvedAt);
+        }
         visitor.setNotes((visitor.getNotes() != null ? visitor.getNotes() + " | " : "") + "Approved by Guard @" + performingUsername);
         Visitor saved = visitorRepository.save(visitor);
 
@@ -651,6 +685,8 @@ public class VisitorServiceImpl implements VisitorService {
                 .orElseThrow(() -> new ResourceNotFoundException("Visitor", "id", id));
         visitor.setStatus(PassStatus.REJECTED);
         visitor.setTimeOut(OffsetDateTime.now());
+        visitor.setQrToken(null);
+        visitor.setQrIssuedAt(null);
         visitor.setNotes((visitor.getNotes() != null ? visitor.getNotes() + " | " : "") + "Rejected by Guard @" + performingUsername);
         Visitor saved = visitorRepository.save(visitor);
 
@@ -660,6 +696,45 @@ public class VisitorServiceImpl implements VisitorService {
                 "status", "REJECTED"
         ));
         return visitorMapper.toResponse(saved);
+    }
+
+    private String generateUniqueVisitorQrToken() {
+        String token;
+        int attempts = 0;
+        do {
+            token = studentQrTokenService.generateOpaqueToken();
+            attempts++;
+        } while (visitorRepository.existsByQrToken(token) && attempts < 5);
+        return token;
+    }
+
+    private String generateUniquePortalAccessToken() {
+        String rawToken;
+        int attempts = 0;
+        do {
+            rawToken = studentQrTokenService.generatePortalAccessToken();
+            attempts++;
+        } while (visitorRepository.existsByPortalTokenHash(studentQrTokenService.hashPortalAccessToken(rawToken))
+                && attempts < 5);
+        return rawToken;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VisitorResponse getVisitorByPortalAccessToken(String portalAccessToken) {
+        if (!StringUtils.hasText(portalAccessToken)) {
+            throw new UnauthorizedException("Visitor pass session token is required");
+        }
+        String tokenHash = studentQrTokenService.hashPortalAccessToken(portalAccessToken.trim());
+        Visitor visitor = visitorRepository.findByPortalTokenHash(tokenHash)
+                .orElseThrow(() -> new UnauthorizedException("Invalid or expired visitor pass session"));
+
+        if (visitor.getPortalTokenExpiresAt() != null
+                && visitor.getPortalTokenExpiresAt().isBefore(OffsetDateTime.now())) {
+            throw new UnauthorizedException("Visitor pass session has expired");
+        }
+
+        return visitorMapper.toResponse(visitor);
     }
 
     @Override

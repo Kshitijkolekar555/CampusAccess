@@ -24,9 +24,14 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
 import com.pict.gatesecurity.dto.visitor.VisitorRecognitionResponse;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -112,22 +117,47 @@ public class VisitorController {
     public ResponseEntity<ApiResponse<VisitorResponse>> requestDigitalToken(
             @RequestPart(value = "photo", required = false) MultipartFile photo,
             @Valid @RequestPart("data") VisitorCheckInRequest request,
-            @AuthenticationPrincipal UserDetails userDetails) {
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest httpRequest) {
         String username = userDetails != null ? userDetails.getUsername() : "visitor_portal";
         VisitorResponse response = visitorService.requestToken(photo, request, username);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created(response, "Digital token requested successfully. Pending guard clearance."));
+        return buildCreatedWithPortalCookie(response, httpRequest, "Digital token requested successfully. Pending guard clearance.");
     }
 
     @PostMapping(value = {"/request-token", "/generate-token"}, consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Request Digital Token (JSON)", description = "Generates a digital token awaiting guard approval")
     public ResponseEntity<ApiResponse<VisitorResponse>> requestDigitalTokenJson(
             @Valid @RequestBody VisitorCheckInRequest request,
-            @AuthenticationPrincipal UserDetails userDetails) {
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest httpRequest) {
         String username = userDetails != null ? userDetails.getUsername() : "visitor_portal";
         VisitorResponse response = visitorService.requestToken(null, request, username);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created(response, "Digital token requested successfully. Pending guard clearance."));
+        return buildCreatedWithPortalCookie(response, httpRequest, "Digital token requested successfully. Pending guard clearance.");
+    }
+
+    @GetMapping("/my-pass")
+    @Operation(summary = "Get Self-Registered Visitor Pass", description = "Retrieves visitor pass status and QR for the session that registered it using an unguessable visitor token")
+    public ResponseEntity<ApiResponse<VisitorResponse>> getMyPortalPass(
+            @RequestHeader(value = "X-Visitor-Token", required = false) String headerToken,
+            HttpServletRequest httpRequest) {
+        String rawToken = resolvePortalToken(headerToken, httpRequest);
+        VisitorResponse response = visitorService.getVisitorByPortalAccessToken(rawToken);
+        return ResponseEntity.ok(ApiResponse.success(response));
+    }
+
+    @PostMapping("/my-pass/clear")
+    @Operation(summary = "Clear Self-Registered Visitor Session", description = "Clears the visitor portal HttpOnly session cookie")
+    public ResponseEntity<ApiResponse<Void>> clearMyPortalPass(HttpServletRequest httpRequest) {
+        ResponseCookie expiredCookie = ResponseCookie.from(VISITOR_PORTAL_COOKIE, "")
+                .httpOnly(true)
+                .secure(isSecureRequest(httpRequest))
+                .sameSite("Lax")
+                .path("/api")
+                .maxAge(0)
+                .build();
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, expiredCookie.toString())
+                .body(ApiResponse.success(null, "Visitor session cleared"));
     }
 
     @GetMapping("/my-active-token")
@@ -176,16 +206,59 @@ public class VisitorController {
         return ResponseEntity.ok(ApiResponse.success(response, "Digital token rejected"));
     }
 
+    private static final String VISITOR_PORTAL_COOKIE = "ca_visitor_pass";
+
     @PostMapping(value = "/register-with-photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Register Visitor with Photo & Face Enrollment", description = "Saves visitor record, photo, and registers face embedding")
     public ResponseEntity<ApiResponse<VisitorResponse>> registerWithPhoto(
             @RequestPart(value = "photo", required = false) MultipartFile photo,
             @Valid @RequestPart("data") VisitorCheckInRequest request,
-            @AuthenticationPrincipal UserDetails userDetails) {
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest httpRequest) {
         String username = userDetails != null ? userDetails.getUsername() : "visitor_portal";
         VisitorResponse response = visitorService.registerVisitorWithPhoto(photo, request, username);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created(response, "Visitor registered and face enrolled successfully"));
+        return buildCreatedWithPortalCookie(response, httpRequest, "Visitor registered and face enrolled successfully");
+    }
+
+    private ResponseEntity<ApiResponse<VisitorResponse>> buildCreatedWithPortalCookie(
+            VisitorResponse response,
+            HttpServletRequest httpRequest,
+            String message) {
+        ResponseEntity.BodyBuilder builder = ResponseEntity.status(HttpStatus.CREATED);
+        if (response != null && response.getPortalAccessToken() != null && !response.getPortalAccessToken().isBlank()) {
+            ResponseCookie cookie = ResponseCookie.from(VISITOR_PORTAL_COOKIE, response.getPortalAccessToken())
+                    .httpOnly(true)
+                    .secure(isSecureRequest(httpRequest))
+                    .sameSite("Lax")
+                    .path("/api")
+                    .maxAge(Duration.ofHours(12))
+                    .build();
+            builder.header(HttpHeaders.SET_COOKIE, cookie.toString());
+        }
+        return builder.body(ApiResponse.created(response, message));
+    }
+
+    private String resolvePortalToken(String headerToken, HttpServletRequest request) {
+        if (headerToken != null && !headerToken.isBlank()) {
+            return headerToken.trim();
+        }
+        Cookie[] cookies = request.getCookies();
+        if (cookies != null) {
+            for (Cookie cookie : cookies) {
+                if (VISITOR_PORTAL_COOKIE.equals(cookie.getName()) && cookie.getValue() != null && !cookie.getValue().isBlank()) {
+                    return cookie.getValue().trim();
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isSecureRequest(HttpServletRequest request) {
+        if (request == null) {
+            return false;
+        }
+        String forwardedProto = request.getHeader("X-Forwarded-Proto");
+        return request.isSecure() || "https".equalsIgnoreCase(forwardedProto);
     }
 
     @GetMapping("/lookup/mobile")

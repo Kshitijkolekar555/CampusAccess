@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { visitorApi } from '../api/visitors';
 import { VisitorWebcamModal } from '../components/visitor/VisitorWebcamModal';
+import { StudentPassQrSection } from '../components/passes/StudentPassQrSection';
 import type { VisitorRecognitionResponse } from '../types';
 import facultiesData from '../data/faculties.json';
 
@@ -136,6 +137,43 @@ export const VisitorPortal: React.FC = () => {
   const [vehicle, setVehicle]     = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedVisitor, setSubmittedVisitor] = useState<any>(null);
+  const [isRefreshingPass, setIsRefreshingPass] = useState(false);
+  const portalTokenRef = useRef<string | null>(null);
+
+  const refreshVisitorPass = useCallback(async (silent = false) => {
+    if (!silent) setIsRefreshingPass(true);
+    try {
+      const latest = await visitorApi.getMyPortalPass(portalTokenRef.current);
+      if (latest) {
+        setSubmittedVisitor(latest);
+        setStep('CONFIRM');
+      }
+      return latest;
+    } catch {
+      if (!silent) {
+        toast.error('Unable to refresh visitor pass status right now.');
+      }
+      return null;
+    } finally {
+      if (!silent) setIsRefreshingPass(false);
+    }
+  }, []);
+
+  // Restore visitor pass automatically when returning in the same browser session (HttpOnly cookie)
+  useEffect(() => {
+    refreshVisitorPass(true);
+  }, [refreshVisitorPass]);
+
+  // Auto-poll pass status while awaiting guard approval on confirmation screen
+  useEffect(() => {
+    if (step !== 'CONFIRM' || submittedVisitor?.status !== 'PENDING') {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      refreshVisitorPass(true);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [step, submittedVisitor?.status, refreshVisitorPass]);
 
   // Handler when user selects/types hostName
   const handleHostNameChange = (val: string) => {
@@ -228,6 +266,7 @@ export const VisitorPortal: React.FC = () => {
       };
 
       const result = await visitorApi.registerWithPhoto(capturedBlob, visitorData);
+      portalTokenRef.current = result?.portalAccessToken || null;
       setSubmittedVisitor(result);
       setStep('CONFIRM');
       toast.success('Visitor registration successful! Proceed to the gate for security verification.');
@@ -543,72 +582,206 @@ export const VisitorPortal: React.FC = () => {
             )}
 
             {/* ════════ STEP: CONFIRM ════════════════════════════════════════ */}
-            {step === 'CONFIRM' && submittedVisitor && (
-              <motion.div key="confirm" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                <div style={{ textAlign: 'center', padding: '40px 0' }}>
-                  <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#f0fdf4', border: '2px solid #4ade80', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px' }}>
-                    <CheckCircle2 size={36} style={{ color: '#16a34a' }} />
-                  </div>
-                  <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 10.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: C.green, margin: '0 0 12px' }}>
-                    Registration Successful
-                  </p>
-                  <h1 style={{ fontFamily: 'Inter,sans-serif', fontWeight: 700, fontSize: 28, color: C.text, margin: '0 0 10px', letterSpacing: '-0.02em' }}>
-                    You're registered!
-                  </h1>
-                  <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 14, color: C.mute, margin: '0 auto 28px', maxWidth: 480, lineHeight: 1.65 }}>
-                    Your visitor pass has been created. Please proceed to the security gate and show this reference number to the guard for entry clearance.
-                  </p>
+            {step === 'CONFIRM' && submittedVisitor && (() => {
+              const passStatus = (submittedVisitor.status || 'PENDING').toUpperCase();
+              const isPending = passStatus === 'PENDING';
+              const isApproved = (passStatus === 'APPROVED' || passStatus === 'ACTIVE') && !submittedVisitor.timeOut;
+              const isClosed = !isPending && !isApproved;
 
-                  {/* Pass card */}
-                  <div style={{ background: C.ink, borderRadius: 6, padding: '24px 28px', maxWidth: 400, margin: '0 auto 32px', textAlign: 'left' }}>
-                    <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', margin: '0 0 4px' }}>Visitor Token</p>
-                    <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 22, fontWeight: 700, color: C.accent, margin: '0 0 18px' }}>
-                      {submittedVisitor.passNumber || `VT-${submittedVisitor.id}`}
+              const statusLabel = isPending
+                ? 'Awaiting Guard Approval'
+                : isApproved
+                ? 'Approved — Active Gate Pass'
+                : passStatus === 'AUTO_CLOSED_EOD'
+                ? 'Auto-Closed at EOD'
+                : passStatus.replace(/_/g, ' ');
+
+              return (
+                <motion.div key="confirm" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+                  <div style={{ textAlign: 'center', padding: '40px 0' }}>
+                    <div
+                      style={{
+                        width: 72,
+                        height: 72,
+                        borderRadius: '50%',
+                        background: isApproved ? '#f0fdf4' : isPending ? '#fffbeb' : '#f1f5f9',
+                        border: `2px solid ${isApproved ? '#4ade80' : isPending ? '#fbbf24' : '#cbd5e1'}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        margin: '0 auto 20px',
+                      }}
+                    >
+                      {isApproved ? (
+                        <CheckCircle2 size={36} style={{ color: '#16a34a' }} />
+                      ) : isPending ? (
+                        <Shield size={34} style={{ color: '#d97706' }} />
+                      ) : (
+                        <AlertCircle size={34} style={{ color: '#64748b' }} />
+                      )}
+                    </div>
+
+                    <p
+                      style={{
+                        fontFamily: 'JetBrains Mono, monospace',
+                        fontSize: 10.5,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: isApproved ? C.green : isPending ? '#b45309' : C.mute,
+                        margin: '0 0 10px',
+                      }}
+                    >
+                      {statusLabel}
                     </p>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12 }}>
-                      <div>
-                        <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Name</p>
-                        <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.name}</p>
-                      </div>
-                      <div>
-                        <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Mobile</p>
-                        <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.mobile}</p>
-                      </div>
-                      <div>
-                        <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Purpose</p>
-                        <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.purpose}</p>
-                      </div>
-                      <div>
-                        <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Time</p>
-                        <p style={{ color: '#6ee7b7', fontWeight: 500, fontFamily: 'JetBrains Mono, monospace', margin: 0 }}>
-                          {new Date(submittedVisitor.timeIn || submittedVisitor.createdAt || Date.now()).toLocaleTimeString()}
+                    <h1 style={{ fontFamily: 'Inter,sans-serif', fontWeight: 700, fontSize: 28, color: C.text, margin: '0 0 10px', letterSpacing: '-0.02em' }}>
+                      {isApproved
+                        ? 'Your gate pass is active!'
+                        : isPending
+                        ? 'Awaiting Guard Approval'
+                        : 'Visitor Pass Summary'}
+                    </h1>
+                    <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 14, color: C.mute, margin: '0 auto 24px', maxWidth: 480, lineHeight: 1.65 }}>
+                      {isApproved
+                        ? 'Your entry has been approved by campus security. Present or download the verified QR code below at the gate.'
+                        : isPending
+                        ? 'Your visitor pass request has been registered. Proceed to the security gate for guard clearance — your QR code will appear here once approved.'
+                        : 'This visitor pass is no longer active for gate entry.'}
+                    </p>
+
+                    {/* Pass card */}
+                    <div style={{ background: C.ink, borderRadius: 6, padding: '24px 28px', maxWidth: 400, margin: '0 auto 24px', textAlign: 'left' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 9.5, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.4)', margin: 0 }}>
+                          Visitor Pass
                         </p>
+                        <span
+                          style={{
+                            fontFamily: 'JetBrains Mono, monospace',
+                            fontSize: 10,
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: 999,
+                            background: isApproved
+                              ? 'rgba(16,185,129,0.2)'
+                              : isPending
+                              ? 'rgba(245,158,11,0.2)'
+                              : 'rgba(148,163,184,0.2)',
+                            color: isApproved ? '#6ee7b7' : isPending ? '#fcd34d' : '#cbd5e1',
+                          }}
+                        >
+                          {passStatus}
+                        </span>
+                      </div>
+                      <p style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 22, fontWeight: 700, color: C.accent, margin: '0 0 18px' }}>
+                        {submittedVisitor.passNumber || `VT-${submittedVisitor.id}`}
+                      </p>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 12 }}>
+                        <div>
+                          <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Name</p>
+                          <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.name}</p>
+                        </div>
+                        <div>
+                          <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Mobile</p>
+                          <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.mobile}</p>
+                        </div>
+                        <div>
+                          <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Host</p>
+                          <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.hostName || 'General Inquiry'}</p>
+                        </div>
+                        <div>
+                          <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Purpose</p>
+                          <p style={{ color: '#f0ede8', fontWeight: 500, margin: 0 }}>{submittedVisitor.purpose}</p>
+                        </div>
+                        <div>
+                          <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Check-In</p>
+                          <p style={{ color: '#6ee7b7', fontWeight: 500, fontFamily: 'JetBrains Mono, monospace', margin: 0 }}>
+                            {new Date(submittedVisitor.timeIn || submittedVisitor.createdAt || Date.now()).toLocaleTimeString()}
+                          </p>
+                        </div>
+                        {submittedVisitor.timeOut && (
+                          <div>
+                            <p style={{ color: 'rgba(255,255,255,0.35)', margin: '0 0 2px' }}>Check-Out</p>
+                            <p style={{ color: '#fda4af', fontWeight: 500, fontFamily: 'JetBrains Mono, monospace', margin: 0 }}>
+                              {new Date(submittedVisitor.timeOut).toLocaleTimeString()}
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  </div>
 
-                  {/* Important notice */}
-                  <div style={{ padding: '14px 18px', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 4, maxWidth: 460, margin: '0 auto 28px', textAlign: 'left' }}>
-                    <p style={{ fontFamily: 'Inter,sans-serif', fontWeight: 600, fontSize: 12.5, color: '#92400e', margin: '0 0 5px' }}>
-                      ⚠ Guard verification required
-                    </p>
-                    <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 12, color: '#78350f', margin: 0, lineHeight: 1.5 }}>
-                      This registration does not automatically grant campus entry. Please proceed to the security gate where a guard will verify your identity and approve your entry.
-                    </p>
-                  </div>
+                    {/* Visitor Pass QR Section */}
+                    <div style={{ maxWidth: 400, margin: '0 auto 24px', textAlign: 'left' }}>
+                      <StudentPassQrSection
+                        qrEligible={submittedVisitor.qrEligible}
+                        qrCodeDataUrl={submittedVisitor.qrCodeDataUrl}
+                        status={passStatus}
+                        passRef={submittedVisitor.passNumber || `VT-${submittedVisitor.id}`}
+                        inactiveMessage={
+                          isPending
+                            ? 'Awaiting guard approval — QR will activate after approval.'
+                            : undefined
+                        }
+                        compact
+                      />
+                    </div>
 
-                  <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-                    <button onClick={() => { retake(); setName(''); setMobile(''); setEmail(''); setHostName(''); setPurpose(''); setVehicle(''); setSubmittedVisitor(null); }}
-                      className="outline-btn" type="button">
-                      Register Another Visit
-                    </button>
-                    <button onClick={() => navigate('/')} className="submit-btn" type="button" style={{ width: 'auto', padding: '10px 24px' }}>
-                      Return to Home
-                    </button>
+                    {isPending && (
+                      <div style={{ padding: '14px 18px', background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 4, maxWidth: 460, margin: '0 auto 24px', textAlign: 'left' }}>
+                        <p style={{ fontFamily: 'Inter,sans-serif', fontWeight: 600, fontSize: 12.5, color: '#92400e', margin: '0 0 5px' }}>
+                          ⚠ Awaiting Guard Approval
+                        </p>
+                        <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 12, color: '#78350f', margin: 0, lineHeight: 1.5 }}>
+                          This registration does not automatically grant campus entry. Once a guard approves your pass, tap "Refresh Status" or wait a few seconds for your QR code to activate automatically.
+                        </p>
+                      </div>
+                    )}
+
+                    {isClosed && (
+                      <div style={{ padding: '12px 16px', background: '#f8fafc', border: `1px solid ${C.line}`, borderRadius: 4, maxWidth: 460, margin: '0 auto 24px', textAlign: 'left' }}>
+                        <p style={{ fontFamily: 'Inter,sans-serif', fontSize: 12, color: C.mute, margin: 0, lineHeight: 1.5 }}>
+                          {submittedVisitor.timeOut
+                            ? 'You have been checked out. Start a new visit registration if you need another entry pass.'
+                            : 'This pass is inactive. Start a new visit registration if you need another entry pass.'}
+                        </p>
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                      <button
+                        onClick={() => refreshVisitorPass(false)}
+                        disabled={isRefreshingPass}
+                        className="outline-btn"
+                        type="button"
+                      >
+                        <RefreshCw size={14} style={{ animation: isRefreshingPass ? 'spin 1s linear infinite' : undefined }} />
+                        <span>{isRefreshingPass ? 'Refreshing…' : 'Refresh Status'}</span>
+                      </button>
+                      <button
+                        onClick={async () => {
+                          await visitorApi.clearMyPortalPass().catch(() => {});
+                          portalTokenRef.current = null;
+                          retake();
+                          setName('');
+                          setMobile('');
+                          setEmail('');
+                          setHostName('');
+                          setPurpose('');
+                          setVehicle('');
+                          setSubmittedVisitor(null);
+                        }}
+                        className="outline-btn"
+                        type="button"
+                      >
+                        Register Another Visit
+                      </button>
+                      <button onClick={() => navigate('/')} className="submit-btn" type="button" style={{ width: 'auto', padding: '10px 24px' }}>
+                        Return to Home
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </motion.div>
-            )}
+                </motion.div>
+              );
+            })()}
           </AnimatePresence>
         </div>
       </main>

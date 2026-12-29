@@ -18,6 +18,7 @@ import com.pict.gatesecurity.repository.UserRepository;
 import com.pict.gatesecurity.repository.VisitorRepository;
 import com.pict.gatesecurity.repository.WatchlistRepository;
 import com.pict.gatesecurity.service.impl.VisitorServiceImpl;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +47,7 @@ class VisitorServiceImplTest {
     @Mock private FaceRecognitionService faceRecognitionService;
     @Mock private NotificationRepository notificationRepository;
     @Mock private com.pict.gatesecurity.repository.AuthorizedFacultyRepository authorizedFacultyRepository;
+    @Mock private StudentQrTokenService studentQrTokenService;
 
     private VisitorServiceImpl visitorService;
 
@@ -58,7 +60,8 @@ class VisitorServiceImplTest {
         visitorService = new VisitorServiceImpl(
                 visitorRepository, gateRepository, userRepository,
                 watchlistRepository, visitorMapper, auditLogService,
-                faceRecognitionService, notificationRepository, authorizedFacultyRepository
+                faceRecognitionService, notificationRepository, authorizedFacultyRepository,
+                studentQrTokenService
         );
 
         testUser = User.builder().id(1L).username("guard1").fullName("Guard").role(UserRole.SECURITY_OFFICER).active(true).build();

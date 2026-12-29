@@ -13,4 +13,9 @@ export const studentApi = {
     const res = await api.post<ApiResponse<AuthResponse>>('/auth/student/register', data);
     return res.data.data;
   },
+
+  getMyProfile: async (): Promise<StudentVerifyResponse> => {
+    const res = await api.get<ApiResponse<StudentVerifyResponse>>('/auth/student/my-profile');
+    return res.data.data;
+  },
 };

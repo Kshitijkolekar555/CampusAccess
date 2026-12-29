@@ -7,6 +7,7 @@ import { FacultyOutpass } from '../types';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
+import { StudentPassQrSection } from '../components/passes/StudentPassQrSection';
 import {
   Briefcase,
   PlusCircle,
@@ -500,6 +501,17 @@ export const FacultyDashboard: React.FC = () => {
                         Present Security Pass
                       </Button>
                     </div>
+
+                    {/* Digital QR Pass Preview & Download */}
+                    <div className="mt-4">
+                      <StudentPassQrSection
+                        qrEligible={activeOutpass.qrEligible}
+                        qrCodeDataUrl={activeOutpass.qrCodeDataUrl}
+                        status={activeOutpass.status}
+                        passRef={activeOutpass.passNumber}
+                        compact
+                      />
+                    </div>
                   </Card>
                 </div>
 
@@ -920,9 +932,19 @@ export const FacultyDashboard: React.FC = () => {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Status</span>
-                      <span className="font-bold text-emerald-600">CLEARED FOR GATE EXIT</span>
+                      <span className={`font-bold ${activeOutpass.status === 'RETURNED_TO_CAMPUS' ? 'text-slate-600' : 'text-emerald-600'}`}>
+                        {activeOutpass.status === 'RETURNED_TO_CAMPUS' ? 'RETURNED TO CAMPUS' : 'CLEARED FOR GATE EXIT'}
+                      </span>
                     </div>
                   </div>
+
+                  <StudentPassQrSection
+                    qrEligible={activeOutpass.qrEligible}
+                    qrCodeDataUrl={activeOutpass.qrCodeDataUrl}
+                    status={activeOutpass.status}
+                    passRef={activeOutpass.passNumber}
+                    compact
+                  />
 
                   <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-center space-y-1 text-emerald-900 text-xs">
                     <p className="font-bold flex items-center justify-center gap-1.5">

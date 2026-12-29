@@ -8,9 +8,10 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
-import { Plus, LogOut, LogIn, AlertTriangle, Search, RefreshCw } from 'lucide-react';
+import { Plus, LogOut, LogIn, AlertTriangle, Search, RefreshCw, Eye, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuthStore } from '../store/authStore';
+import { StudentPassQrSection } from '../components/passes/StudentPassQrSection';
 
 export const HostelOutpasses: React.FC = () => {
   const { user } = useAuthStore();
@@ -18,6 +19,7 @@ export const HostelOutpasses: React.FC = () => {
   const [page, setPage] = useState(0);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [approveOutpass, setApproveOutpass] = useState<HostelOutpass | null>(null);
+  const [viewOutpass, setViewOutpass] = useState<HostelOutpass | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState('');
   const [wardenRemarksInput, setWardenRemarksInput] = useState('');
 
@@ -211,6 +213,16 @@ export const HostelOutpasses: React.FC = () => {
               Return Entry
             </Button>
           )}
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setViewOutpass(o)}
+            leftIcon={<Eye className="w-3.5 h-3.5" />}
+            className="text-indigo-600 hover:text-indigo-700"
+          >
+            Pass Card
+          </Button>
         </div>
       ),
     },
@@ -389,6 +401,85 @@ export const HostelOutpasses: React.FC = () => {
                 })}
               >
                 Approve Outpass
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Hostel Outpass Card & QR Modal */}
+      <Modal
+        isOpen={!!viewOutpass}
+        onClose={() => setViewOutpass(null)}
+        title="Hostel Outpass Permit"
+        maxWidth="md"
+      >
+        {viewOutpass && (
+          <div className="space-y-4 text-slate-800 font-sans leading-relaxed">
+            <div className="bg-slate-50/80 border border-slate-200/90 rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="text-base font-semibold text-slate-900">{viewOutpass.studentName}</h4>
+                <p className="text-xs text-slate-500 font-mono mt-0.5">
+                  PRN: {viewOutpass.studentPrn}
+                  {viewOutpass.studentHostel ? ` • ${viewOutpass.studentHostel}` : ''}
+                  {viewOutpass.studentRoom ? ` (Room ${viewOutpass.studentRoom})` : ''}
+                </p>
+              </div>
+              <div className="flex items-center sm:flex-col sm:items-end justify-between gap-1">
+                <span className="text-xs font-mono text-slate-600">
+                  {viewOutpass.outpassNumber || `OP-#${viewOutpass.id}`}
+                </span>
+                <Badge
+                  variant={
+                    viewOutpass.status === 'APPROVED' ? 'success' :
+                    viewOutpass.status === 'EXITED' ? 'info' :
+                    viewOutpass.status === 'RETURNED' ? 'default' :
+                    viewOutpass.status === 'REJECTED' || viewOutpass.status === 'EXPIRED' ? 'danger' : 'warning'
+                  }
+                >
+                  {viewOutpass.status}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="border border-slate-200/90 rounded-lg p-3 bg-white">
+                <span className="text-slate-500 block mb-0.5">Reason</span>
+                <p className="font-medium text-slate-800">{viewOutpass.reason}</p>
+              </div>
+              <div className="border border-slate-200/90 rounded-lg p-3 bg-white">
+                <span className="text-slate-500 block mb-0.5">Destination</span>
+                <p className="font-medium text-slate-800">{viewOutpass.destination || viewOutpass.destinationAddress || '—'}</p>
+              </div>
+              <div className="border border-amber-200 bg-amber-50/50 rounded-lg p-3">
+                <span className="text-amber-900 font-medium flex items-center gap-1 mb-0.5">
+                  <Clock className="w-3.5 h-3.5" /> Scheduled Departure
+                </span>
+                <p className="font-semibold text-slate-900">
+                  {viewOutpass.departureTime ? new Date(viewOutpass.departureTime).toLocaleString() : '—'}
+                </p>
+              </div>
+              <div className="border border-emerald-200 bg-emerald-50/50 rounded-lg p-3">
+                <span className="text-emerald-900 font-medium flex items-center gap-1 mb-0.5">
+                  <Clock className="w-3.5 h-3.5" /> Expected Return
+                </span>
+                <p className="font-semibold text-slate-900">
+                  {viewOutpass.expectedReturnTime ? new Date(viewOutpass.expectedReturnTime).toLocaleString() : '—'}
+                </p>
+              </div>
+            </div>
+
+            <StudentPassQrSection
+              qrEligible={viewOutpass.qrEligible}
+              qrCodeDataUrl={viewOutpass.qrCodeDataUrl}
+              status={viewOutpass.status}
+              passRef={viewOutpass.outpassNumber || `OP-${viewOutpass.id}`}
+              compact
+            />
+
+            <div className="flex justify-end pt-2 border-t border-slate-100">
+              <Button variant="outline" size="sm" onClick={() => setViewOutpass(null)}>
+                Close
               </Button>
             </div>
           </div>

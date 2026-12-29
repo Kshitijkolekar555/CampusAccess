@@ -45,4 +45,7 @@ public class HostelOutpassResponse {
     private Boolean isLateReturn;
     private OffsetDateTime createdAt;
     private String createdByUsername;
+    private Boolean qrEligible;
+    private String qrCodeDataUrl;
+    private OffsetDateTime qrIssuedAt;
 }

@@ -355,4 +355,29 @@ class AuthServiceImplTest {
         verify(tokenBlacklist).blacklist("access_token_123");
         verify(refreshTokenRepository).deleteByUserId(1L);
     }
+
+    @Test
+    void login_unactivatedAuthorizedStudentByEmail_shouldReturnHelpfulActivationMessage() {
+        when(authenticationManager.authenticate(any(UsernamePasswordAuthenticationToken.class)))
+                .thenThrow(new BadCredentialsException("Bad credentials"));
+        when(userRepository.findFirstByUsernameIgnoreCase("student@pict.edu")).thenReturn(Optional.empty());
+        when(userRepository.findFirstByEmailIgnoreCase("student@pict.edu")).thenReturn(Optional.empty());
+        when(studentProfileRepository.findFirstByPrnIgnoreCase("student@pict.edu")).thenReturn(Optional.empty());
+        when(authorizedStudentRepository.findAuthorizedByIdentifier("student@pict.edu")).thenReturn(Optional.empty());
+
+        var authStudent = com.pict.gatesecurity.entity.AuthorizedStudent.builder()
+                .studentId("F260164")
+                .fullName("TARUN KUMAR")
+                .email("student@pict.edu")
+                .build();
+        when(authorizedStudentRepository.findFirstByEmailIgnoreCase("student@pict.edu"))
+                .thenReturn(Optional.of(authStudent));
+
+        BadCredentialsException ex = assertThrows(
+                BadCredentialsException.class,
+                () -> authService.login(new LoginRequest("student@pict.edu", "pass", "STUDENT"))
+        );
+        assertTrue(ex.getMessage().contains("not activated yet"));
+        assertTrue(ex.getMessage().contains("F260164"));
+    }
 }

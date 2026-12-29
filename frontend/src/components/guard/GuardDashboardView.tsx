@@ -10,6 +10,8 @@ import { gateApi } from '../../api/gates';
 import { studentApi } from '../../api/students';
 import { facultyApi } from '../../api/faculty';
 import { VisitorWebcamModal } from '../visitor/VisitorWebcamModal';
+import { StudentPassQrSection } from '../passes/StudentPassQrSection';
+import { GuardQrScannerModal } from './GuardQrScannerModal';
 import {
   Visitor,
   GuardSelfDashboardResponse,
@@ -52,6 +54,7 @@ import {
   Upload,
   Briefcase,
   History,
+  QrCode,
 } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
 
@@ -160,6 +163,8 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
   const [isVisitorExitOpen, setIsVisitorExitOpen] = useState(false);
   const [visitorExitQuery, setVisitorExitQuery] = useState('');
   const [selectedVisitorForExit, setSelectedVisitorForExit] = useState<Visitor | null>(null);
+  const [selectedVisitorQr, setSelectedVisitorQr] = useState<Visitor | null>(null);
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false);
   const [visitorSearchFilter, setVisitorSearchFilter] = useState('');
 
   // Dedicated Phone Search State (no camera)
@@ -1235,6 +1240,14 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded flex items-center gap-1.5 shadow-xs transition"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              Scan QR
+            </button>
+            <button
+              type="button"
               onClick={() => setIsEnrollRosterModalOpen(true)}
               className="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold px-2.5 py-1 rounded flex items-center gap-1.5 transition"
             >
@@ -1424,18 +1437,28 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                         Pass #{visitor.passNumber || visitor.id}
                       </span>
 
-                      <button
-                        onClick={() => {
-                          if (window.confirm(`Log exit for visitor ${visitor.name}?`)) {
-                            visitorCheckOutMutation.mutate({ visitorId: visitor.id });
-                          }
-                        }}
-                        disabled={visitorCheckOutMutation.isPending}
-                        className="bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs px-3 py-1.5 rounded transition shadow-xs flex items-center gap-1"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        Log Exit
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVisitorQr(visitor)}
+                          className="bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium text-xs px-2.5 py-1.5 rounded transition shadow-xs flex items-center gap-1"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>QR</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (window.confirm(`Log exit for visitor ${visitor.name}?`)) {
+                              visitorCheckOutMutation.mutate({ visitorId: visitor.id });
+                            }
+                          }}
+                          disabled={visitorCheckOutMutation.isPending}
+                          className="bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs px-3 py-1.5 rounded transition shadow-xs flex items-center gap-1"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          Log Exit
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -2267,6 +2290,19 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
                       <span className="font-mono font-medium text-slate-800">{phoneSearchResult.passNumber || `VP-${phoneSearchResult.id}`}</span>
                     </div>
                   </div>
+
+                  <StudentPassQrSection
+                    qrEligible={phoneSearchResult.qrEligible}
+                    qrCodeDataUrl={phoneSearchResult.qrCodeDataUrl}
+                    status={phoneSearchResult.status}
+                    passRef={phoneSearchResult.passNumber || `visitor-${phoneSearchResult.id}`}
+                    inactiveMessage={
+                      phoneSearchResult.status === 'PENDING'
+                        ? 'Awaiting guard approval — QR will activate after approval.'
+                        : undefined
+                    }
+                    compact
+                  />
 
                   {/* Quick Action Buttons */}
                   <div className="flex justify-end gap-2 pt-2 border-t border-slate-200/80">
@@ -3139,6 +3175,96 @@ export const GuardDashboardView: React.FC<GuardDashboardViewProps> = ({
           </div>
         )}
       </AnimatePresence>
+
+      {/* VISITOR PASS QR MODAL */}
+      <AnimatePresence>
+        {selectedVisitorQr && (
+          <div
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setSelectedVisitorQr(null)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.2 }}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-5 shadow-2xl relative space-y-4"
+            >
+              <div className="flex justify-between items-start pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
+                    <QrCode className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-semibold text-slate-900 leading-snug">
+                      Visitor Gate Pass QR
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      {selectedVisitorQr.name} • {selectedVisitorQr.passNumber || `Pass #${selectedVisitorQr.id}`}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVisitorQr(null)}
+                  className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200/80 flex items-center justify-center text-slate-500 hover:text-slate-700 transition"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 border border-slate-200 rounded-lg p-3">
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Mobile</span>
+                  <span className="font-mono font-medium text-slate-800">{selectedVisitorQr.mobile}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 text-[11px] block">Host</span>
+                  <span className="font-medium text-slate-800">{selectedVisitorQr.hostName || 'General Inquiry'}</span>
+                </div>
+              </div>
+
+              <StudentPassQrSection
+                qrEligible={selectedVisitorQr.qrEligible}
+                qrCodeDataUrl={selectedVisitorQr.qrCodeDataUrl}
+                status={selectedVisitorQr.status || (selectedVisitorQr.timeOut ? 'COMPLETED' : 'APPROVED')}
+                passRef={selectedVisitorQr.passNumber || `visitor-${selectedVisitorQr.id}`}
+                inactiveMessage={
+                  selectedVisitorQr.status === 'PENDING'
+                    ? 'Awaiting guard approval — QR will activate after approval.'
+                    : undefined
+                }
+              />
+
+              <div className="flex justify-end pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedVisitorQr(null)}
+                  className="px-4 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+      {/* UNIFIED GUARD QR SCANNER MODAL */}
+      <GuardQrScannerModal
+        isOpen={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        gates={gates}
+        defaultGateId={currentGateId}
+        onScanCompleted={() => {
+          queryClient.invalidateQueries({ queryKey: ['active-visitors-dashboard'] });
+          queryClient.invalidateQueries({ queryKey: ['guard-self-dashboard'] });
+          queryClient.invalidateQueries({ queryKey: ['guard-pending-student-passes'] });
+          queryClient.invalidateQueries({ queryKey: ['guard-pending-hostel-outpasses'] });
+          queryClient.invalidateQueries({ queryKey: ['guard-faculty-active'] });
+          queryClient.invalidateQueries({ queryKey: ['guard-faculty-history'] });
+        }}
+      />
     </div>
   );
 };

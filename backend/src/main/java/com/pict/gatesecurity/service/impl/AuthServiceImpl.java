@@ -59,6 +59,9 @@ public class AuthServiceImpl implements AuthService {
     private final com.pict.gatesecurity.repository.StudentProfileRepository studentProfileRepository;
     private final com.pict.gatesecurity.repository.AuthorizedStudentRepository authorizedStudentRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.pict.gatesecurity.repository.AuthorizedFacultyRepository authorizedFacultyRepository;
+
     @Value("${app.jwt.refresh-token-expiry-ms}")
     private long refreshTokenExpiryMs;
 
@@ -77,6 +80,29 @@ public class AuthServiceImpl implements AuthService {
             );
         } catch (BadCredentialsException e) {
             log.warn("Login failed for user {}: bad credentials", request.getUsername());
+            boolean userAccountExists = userRepository.findFirstByUsernameIgnoreCase(cleanUsername).isPresent()
+                    || userRepository.findFirstByEmailIgnoreCase(cleanUsername).isPresent()
+                    || studentProfileRepository.findFirstByPrnIgnoreCase(cleanUsername).isPresent();
+            if (!userAccountExists && !cleanUsername.isEmpty()) {
+                if (authorizedFacultyRepository != null) {
+                    var authFacultyOpt = authorizedFacultyRepository.findFirstByEmpNoIgnoreCase(cleanUsername)
+                            .or(() -> authorizedFacultyRepository.findFirstByEmailIgnoreCase(cleanUsername));
+                    if (authFacultyOpt.isPresent()) {
+                        var af = authFacultyOpt.get();
+                        throw new BadCredentialsException(
+                                "Faculty account '" + af.getEmpNo() + "' is authorized, but not activated yet. Please click 'Create an account' using Employee ID '" + af.getEmpNo() + "' to register and set a password.");
+                    }
+                }
+                if (authorizedStudentRepository != null) {
+                    var authStudentOpt = authorizedStudentRepository.findAuthorizedByIdentifier(cleanUsername)
+                            .or(() -> authorizedStudentRepository.findFirstByEmailIgnoreCase(cleanUsername));
+                    if (authStudentOpt.isPresent()) {
+                        var as = authStudentOpt.get();
+                        throw new BadCredentialsException(
+                                "Student account '" + as.getStudentId() + "' is authorized, but not activated yet. Please click 'Create an account' using Student ID '" + as.getStudentId() + "' to register and set a password.");
+                    }
+                }
+            }
             throw new BadCredentialsException("Invalid username or password");
         } catch (DisabledException e) {
             log.warn("Login blocked for disabled user {}", request.getUsername());
@@ -438,6 +464,27 @@ public class AuthServiceImpl implements AuthService {
                 });
 
         if (studentUser == null) {
+            if (authorizedStudentRepository != null) {
+                var authStudent = authorizedStudentRepository.findAuthorizedByIdentifier(searchKey).orElse(null);
+                if (authStudent != null) {
+                    String branchYear = authStudent.getDepartment();
+                    if (authStudent.getAcademicYear() != null) {
+                        branchYear = authStudent.getAcademicYear() + " " + (branchYear != null ? branchYear : "");
+                    }
+                    if (authStudent.getClassName() != null && !authStudent.getClassName().isBlank()) {
+                        branchYear = (branchYear != null ? branchYear : "") + " (" + authStudent.getClassName() + ")";
+                    }
+                    return StudentAuthDto.builder()
+                            .accessToken(null)
+                            .refreshToken(null)
+                            .prn(authStudent.getStudentId())
+                            .studentName(authStudent.getFullName())
+                            .branchYear(branchYear)
+                            .mobileNumber(authStudent.getMobile())
+                            .active(true)
+                            .build();
+                }
+            }
             throw new ResourceNotFoundException("Invalid PRN: Student not found in college directory");
         }
 

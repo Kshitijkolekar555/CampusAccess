@@ -74,6 +74,12 @@ public class HostelOutpass {
     @Column(nullable = false, length = 20)
     private OutpassStatus status;
 
+    @Column(name = "qr_token", unique = true, length = 64)
+    private String qrToken;
+
+    @Column(name = "qr_issued_at")
+    private OffsetDateTime qrIssuedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "warden_id",
             foreignKey = @ForeignKey(name = "fk_ho_warden"))

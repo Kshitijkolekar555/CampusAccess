@@ -1,8 +1,10 @@
 package com.pict.gatesecurity.repository;
 
 import com.pict.gatesecurity.entity.Visitor;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -33,6 +35,18 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long>, JpaSpec
     Optional<Visitor> findByFaceId(String faceId);
 
     Optional<Visitor> findFirstByFaceIdOrderByTimeInDesc(String faceId);
+
+    Optional<Visitor> findByQrToken(String qrToken);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Visitor v WHERE v.qrToken = :qrToken")
+    Optional<Visitor> findByQrTokenForUpdate(@Param("qrToken") String qrToken);
+
+    boolean existsByQrToken(String qrToken);
+
+    Optional<Visitor> findByPortalTokenHash(String portalTokenHash);
+
+    boolean existsByPortalTokenHash(String portalTokenHash);
 
     long countByTimeInBetweenAndGateId(OffsetDateTime start, OffsetDateTime end, Long gateId);
 

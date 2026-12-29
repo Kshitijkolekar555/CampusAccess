@@ -2,14 +2,40 @@ package com.pict.gatesecurity.mapper;
 
 import com.pict.gatesecurity.dto.studentpass.StudentGatePassResponse;
 import com.pict.gatesecurity.entity.StudentGatePass;
+import com.pict.gatesecurity.util.QrCodeGenerator;
+import com.pict.gatesecurity.util.StudentQrTokenService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class StudentGatePassMapper {
+
+    private static final int QR_SIZE_PX = 240;
+
+    private final QrCodeGenerator qrCodeGenerator;
+    private final StudentQrTokenService studentQrTokenService;
 
     public StudentGatePassResponse toResponse(StudentGatePass pass) {
         if (pass == null) {
             return null;
+        }
+
+        boolean qrEligible = studentQrTokenService.isStudentGatePassEligible(pass.getStatus());
+        String qrCodeDataUrl = null;
+        if (qrEligible) {
+            String effectiveToken = studentQrTokenService.resolveToken(
+                    StudentQrTokenService.TYPE_STUDENT_GATE_PASS,
+                    pass.getQrToken(),
+                    pass.getId(),
+                    pass.getCreatedAt()
+            );
+            String payload = studentQrTokenService.buildSignedPayload(
+                    StudentQrTokenService.TYPE_STUDENT_GATE_PASS,
+                    effectiveToken,
+                    pass.getExpectedReturnTime()
+            );
+            qrCodeDataUrl = qrCodeGenerator.generateQrCodeBase64(payload, QR_SIZE_PX, QR_SIZE_PX);
         }
 
         return StudentGatePassResponse.builder()
@@ -39,6 +65,9 @@ public class StudentGatePassMapper {
                 .gateName(pass.getGate() != null ? pass.getGate().getName() : null)
                 .createdAt(pass.getCreatedAt())
                 .createdByUsername(pass.getCreatedBy() != null ? pass.getCreatedBy().getUsername() : null)
+                .qrEligible(qrEligible)
+                .qrCodeDataUrl(qrCodeDataUrl)
+                .qrIssuedAt(qrEligible ? pass.getQrIssuedAt() : null)
                 .build();
     }
 }

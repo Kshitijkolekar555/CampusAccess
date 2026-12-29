@@ -10,6 +10,7 @@ import { Pagination } from '../components/ui/Pagination';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { StudentPassQrSection } from '../components/passes/StudentPassQrSection';
 import { LogOut, Search, CheckCircle, Shield, FileText, Ticket, ArrowLeft, Clock, AlertTriangle, UserCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -457,6 +458,18 @@ export const Visitors: React.FC = () => {
                 <p className="text-slate-700 m-0">{detailVisitor.notes}</p>
               </div>
             )}
+
+            <StudentPassQrSection
+              qrEligible={detailVisitor.qrEligible}
+              qrCodeDataUrl={detailVisitor.qrCodeDataUrl}
+              status={detailVisitor.status || (detailVisitor.timeOut ? 'COMPLETED' : 'APPROVED')}
+              passRef={detailVisitor.passNumber || `visitor-${detailVisitor.id}`}
+              inactiveMessage={
+                detailVisitor.status === 'PENDING'
+                  ? 'Awaiting guard approval — QR will activate after approval.'
+                  : undefined
+              }
+            />
 
             <div className="flex justify-end pt-2">
               <Button variant="outline" size="sm" onClick={() => setDetailVisitor(null)}>

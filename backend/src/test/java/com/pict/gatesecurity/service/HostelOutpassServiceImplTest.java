@@ -11,6 +11,7 @@ import com.pict.gatesecurity.repository.GateRepository;
 import com.pict.gatesecurity.repository.HostelOutpassRepository;
 import com.pict.gatesecurity.repository.UserRepository;
 import com.pict.gatesecurity.service.impl.HostelOutpassServiceImpl;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,7 @@ class HostelOutpassServiceImplTest {
     @Mock private HostelOutpassMapper hostelOutpassMapper;
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
+    @Mock private StudentQrTokenService studentQrTokenService;
 
     private HostelOutpassServiceImpl outpassService;
 
@@ -47,7 +49,7 @@ class HostelOutpassServiceImplTest {
     void setUp() {
         outpassService = new HostelOutpassServiceImpl(
                 hostelOutpassRepository, userRepository, gateRepository,
-                auditLogService, notificationService, hostelOutpassMapper
+                auditLogService, notificationService, hostelOutpassMapper, studentQrTokenService
         );
 
         testWarden = User.builder().id(1L).username("warden1").fullName("Hostel Warden").role(UserRole.HOSTEL_WARDEN).active(true).build();
@@ -91,6 +93,8 @@ class HostelOutpassServiceImplTest {
         assertNotNull(response);
         assertEquals("Test Student", response.getStudentName());
         assertEquals(OutpassStatus.PENDING, response.getStatus());
+        assertNull(testOutpass.getQrToken());
+        verify(studentQrTokenService, never()).generateOpaqueToken();
     }
 
     @Test
@@ -117,12 +121,19 @@ class HostelOutpassServiceImplTest {
 
         when(hostelOutpassRepository.findById(1L)).thenReturn(Optional.of(testOutpass));
         when(userRepository.findByUsername("warden1")).thenReturn(Optional.of(testWarden));
+        when(studentQrTokenService.generateOpaqueToken()).thenReturn("opaque_hop_token_456");
+        when(hostelOutpassRepository.existsByQrToken("opaque_hop_token_456")).thenReturn(false);
         when(hostelOutpassRepository.save(any(HostelOutpass.class))).thenReturn(testOutpass);
-        when(hostelOutpassMapper.toResponse(any())).thenReturn(HostelOutpassResponse.builder().id(1L).status(OutpassStatus.APPROVED).build());
+        when(hostelOutpassMapper.toResponse(any())).thenReturn(HostelOutpassResponse.builder()
+                .id(1L).status(OutpassStatus.APPROVED).qrEligible(true).qrCodeDataUrl("data:image/png;base64,xyz").build());
 
         HostelOutpassResponse response = outpassService.approveOutpass(1L, request, "warden1");
 
         assertEquals(OutpassStatus.APPROVED, response.getStatus());
+        assertEquals("opaque_hop_token_456", testOutpass.getQrToken());
+        assertNotNull(testOutpass.getQrIssuedAt());
+        assertTrue(Boolean.TRUE.equals(response.getQrEligible()));
+        assertNotNull(response.getQrCodeDataUrl());
     }
 
     @Test

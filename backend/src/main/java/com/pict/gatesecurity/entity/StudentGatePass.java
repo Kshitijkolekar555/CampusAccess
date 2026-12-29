@@ -62,6 +62,12 @@ public class StudentGatePass {
     @Column(nullable = false, length = 20)
     private PassStatus status;
 
+    @Column(name = "qr_token", unique = true, length = 64)
+    private String qrToken;
+
+    @Column(name = "qr_issued_at")
+    private OffsetDateTime qrIssuedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "approved_by",
             foreignKey = @ForeignKey(name = "fk_sgp_approved_by"))

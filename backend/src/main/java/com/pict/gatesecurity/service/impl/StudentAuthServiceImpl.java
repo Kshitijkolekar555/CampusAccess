@@ -62,12 +62,14 @@ public class StudentAuthServiceImpl implements StudentAuthService {
                         "Student ID '" + cleanId + "' is not found in the authorized student dataset. Only verified PICT students may register."));
 
         // Check if an active account has already been registered
-        boolean accountExists = userRepository.findFirstByUsernameIgnoreCase(authorized.getStudentId()).isPresent()
-                || userRepository.findFirstByUsernameIgnoreCase(cleanId).isPresent()
+        boolean accountExists = userRepository.findFirstByUsernameIgnoreCase(authorized.getStudentId())
+                        .filter(u -> Boolean.TRUE.equals(u.getActive())).isPresent()
+                || userRepository.findFirstByUsernameIgnoreCase(cleanId)
+                        .filter(u -> Boolean.TRUE.equals(u.getActive())).isPresent()
                 || studentProfileRepository.findFirstByPrnIgnoreCase(authorized.getStudentId())
-                        .filter(sp -> sp.getUser() != null).isPresent()
+                        .filter(sp -> Boolean.TRUE.equals(sp.getActive()) && sp.getUser() != null && Boolean.TRUE.equals(sp.getUser().getActive())).isPresent()
                 || studentProfileRepository.findFirstByPrnIgnoreCase(cleanId)
-                        .filter(sp -> sp.getUser() != null).isPresent();
+                        .filter(sp -> Boolean.TRUE.equals(sp.getActive()) && sp.getUser() != null && Boolean.TRUE.equals(sp.getUser().getActive())).isPresent();
 
         if (accountExists) {
             throw new DuplicateResourceException(
@@ -77,18 +79,31 @@ public class StudentAuthServiceImpl implements StudentAuthService {
         return StudentVerifyResponse.builder()
                 .eligible(true)
                 .studentId(authorized.getStudentId())
-                .enrollmentNo(authorized.getEnrollmentNo())
-                .prn(authorized.getPrn())
-                .rollNumber(authorized.getRollNumber())
-                .fullName(authorized.getFullName())
+                .fullName(maskName(authorized.getFullName()))
                 .department(authorized.getDepartment())
                 .academicYear(authorized.getAcademicYear() != null ? authorized.getAcademicYear() : "TE")
                 .className(authorized.getClassName())
                 .division(authorized.getDivision())
-                .email(authorized.getEmail())
-                .mobile(authorized.getMobile())
-                .message("Authorized student record verified. Eligible for account registration.")
+                .message("Authorized student record verified. Complete registration with your matching full name.")
                 .build();
+    }
+
+    private String maskName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            return null;
+        }
+        String[] parts = fullName.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            String part = parts[i];
+            if (part.length() <= 1) {
+                sb.append("*");
+            } else {
+                sb.append(part.charAt(0)).append("*".repeat(Math.min(part.length() - 1, 5)));
+            }
+            if (i < parts.length - 1) sb.append(" ");
+        }
+        return sb.toString();
     }
 
     @Override
@@ -114,11 +129,9 @@ public class StudentAuthServiceImpl implements StudentAuthService {
         String cleanAuthName = authorized.getFullName().trim().toLowerCase().replaceAll("\\s+", " ");
         Set<String> reqTokens = new HashSet<>(Arrays.asList(cleanReqName.split(" ")));
         Set<String> authTokens = new HashSet<>(Arrays.asList(cleanAuthName.split(" ")));
-        boolean namesMatch = cleanReqName.equals(cleanAuthName) ||
-                cleanReqName.contains(cleanAuthName) ||
-                cleanAuthName.contains(cleanReqName) ||
-                reqTokens.containsAll(authTokens) ||
-                authTokens.containsAll(reqTokens);
+        boolean namesMatch = !cleanReqName.isEmpty() && (
+                cleanReqName.equals(cleanAuthName) ||
+                reqTokens.equals(authTokens));
 
         if (!namesMatch) {
             throw new BadRequestException("The entered full name does not match the authorized institutional record for Student ID " + authorized.getStudentId());
@@ -175,8 +188,8 @@ public class StudentAuthServiceImpl implements StudentAuthService {
                     .user(savedUser)
                     .prn(authorized.getStudentId())
                     .rollNumber(authorized.getRollNumber())
-                    .department(authorized.getDepartment() != null ? authorized.getDepartment() : "E&TC")
-                    .academicYear(authorized.getAcademicYear() != null ? authorized.getAcademicYear() : "TE")
+                    .department(authorized.getDepartment() != null && !authorized.getDepartment().isBlank() ? authorized.getDepartment() : "General")
+                    .academicYear(authorized.getAcademicYear() != null && !authorized.getAcademicYear().isBlank() ? authorized.getAcademicYear() : "FE")
                     .division(authorized.getDivision())
                     .active(true)
                     .build();
@@ -213,6 +226,32 @@ public class StudentAuthServiceImpl implements StudentAuthService {
                 .refreshToken(refreshTokenStr)
                 .tokenType("Bearer")
                 .user(userMapper.toResponse(savedUser))
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StudentVerifyResponse getMyProfile(String username) {
+        User user = userRepository.findFirstByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
+        StudentProfile profile = studentProfileRepository.findByUserId(user.getId()).orElse(null);
+        String lookupId = profile != null ? profile.getPrn() : user.getUsername();
+        AuthorizedStudent auth = authorizedStudentRepository.findAuthorizedByIdentifier(lookupId).orElse(null);
+
+        return StudentVerifyResponse.builder()
+                .eligible(true)
+                .studentId(auth != null ? auth.getStudentId() : lookupId)
+                .enrollmentNo(auth != null ? auth.getEnrollmentNo() : lookupId)
+                .prn(profile != null ? profile.getPrn() : lookupId)
+                .rollNumber(profile != null && profile.getRollNumber() != null ? profile.getRollNumber() : (auth != null ? auth.getRollNumber() : null))
+                .fullName(user.getFullName())
+                .department(profile != null ? profile.getDepartment() : (auth != null ? auth.getDepartment() : null))
+                .academicYear(profile != null ? profile.getAcademicYear() : (auth != null ? auth.getAcademicYear() : null))
+                .className(auth != null ? auth.getClassName() : (profile != null ? profile.getAcademicYear() : null))
+                .division(profile != null ? profile.getDivision() : (auth != null ? auth.getDivision() : null))
+                .mobile(user.getPhone() != null ? user.getPhone() : (auth != null ? auth.getMobile() : null))
+                .email(user.getEmail() != null ? user.getEmail() : (auth != null ? auth.getEmail() : null))
+                .message("Student profile retrieved")
                 .build();
     }
 

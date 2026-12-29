@@ -2,7 +2,9 @@ package com.pict.gatesecurity.repository;
 
 import com.pict.gatesecurity.entity.FacultyOutpass;
 import com.pict.gatesecurity.entity.enums.FacultyOutpassStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -15,6 +17,14 @@ import java.util.Optional;
 public interface FacultyOutpassRepository extends JpaRepository<FacultyOutpass, Long> {
 
     Optional<FacultyOutpass> findByPassNumber(String passNumber);
+
+    Optional<FacultyOutpass> findByQrToken(String qrToken);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT f FROM FacultyOutpass f WHERE f.qrToken = :qrToken")
+    Optional<FacultyOutpass> findByQrTokenForUpdate(@Param("qrToken") String qrToken);
+
+    boolean existsByQrToken(String qrToken);
 
     long countByCreatedAtBetween(OffsetDateTime start, OffsetDateTime end);
 

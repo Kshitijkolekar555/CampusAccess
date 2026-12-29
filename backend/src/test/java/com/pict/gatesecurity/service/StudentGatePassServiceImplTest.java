@@ -11,6 +11,7 @@ import com.pict.gatesecurity.repository.GateRepository;
 import com.pict.gatesecurity.repository.StudentGatePassRepository;
 import com.pict.gatesecurity.repository.UserRepository;
 import com.pict.gatesecurity.service.impl.StudentGatePassServiceImpl;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,7 @@ class StudentGatePassServiceImplTest {
     @Mock private StudentGatePassMapper studentGatePassMapper;
     @Mock private AuditLogService auditLogService;
     @Mock private NotificationService notificationService;
+    @Mock private StudentQrTokenService studentQrTokenService;
 
     private StudentGatePassServiceImpl passService;
 
@@ -44,7 +46,7 @@ class StudentGatePassServiceImplTest {
     void setUp() {
         passService = new StudentGatePassServiceImpl(
                 studentGatePassRepository, userRepository, gateRepository,
-                auditLogService, notificationService, studentGatePassMapper
+                auditLogService, notificationService, studentGatePassMapper, studentQrTokenService
         );
 
         testWarden = User.builder()
@@ -102,6 +104,8 @@ class StudentGatePassServiceImplTest {
         assertNotNull(response);
         assertEquals("Test Student", response.getStudentName());
         assertEquals(PassStatus.PENDING, response.getStatus());
+        assertNull(testPass.getQrToken());
+        verify(studentQrTokenService, never()).generateOpaqueToken();
         verify(studentGatePassRepository).save(any(StudentGatePass.class));
     }
 
@@ -130,14 +134,20 @@ class StudentGatePassServiceImplTest {
 
         when(studentGatePassRepository.findById(1L)).thenReturn(Optional.of(testPass));
         when(userRepository.findByUsername("warden1")).thenReturn(Optional.of(testWarden));
+        when(studentQrTokenService.generateOpaqueToken()).thenReturn("opaque_sgp_token_123");
+        when(studentGatePassRepository.existsByQrToken("opaque_sgp_token_123")).thenReturn(false);
         when(studentGatePassRepository.save(any(StudentGatePass.class))).thenReturn(testPass);
         when(studentGatePassMapper.toResponse(any())).thenReturn(StudentGatePassResponse.builder()
-                .id(1L).status(PassStatus.APPROVED).build());
+                .id(1L).status(PassStatus.APPROVED).qrEligible(true).qrCodeDataUrl("data:image/png;base64,abc").build());
 
         StudentGatePassResponse response = passService.approvePass(1L, request, "warden1");
 
         assertNotNull(response);
         assertEquals(PassStatus.APPROVED, response.getStatus());
+        assertEquals("opaque_sgp_token_123", testPass.getQrToken());
+        assertNotNull(testPass.getQrIssuedAt());
+        assertTrue(Boolean.TRUE.equals(response.getQrEligible()));
+        assertNotNull(response.getQrCodeDataUrl());
     }
 
     @Test

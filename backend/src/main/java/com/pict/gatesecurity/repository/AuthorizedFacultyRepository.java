@@ -13,6 +13,8 @@ public interface AuthorizedFacultyRepository extends JpaRepository<AuthorizedFac
 
     Optional<AuthorizedFaculty> findFirstByEmpNoIgnoreCase(String empNo);
 
+    Optional<AuthorizedFaculty> findFirstByEmailIgnoreCase(String email);
+
     Optional<AuthorizedFaculty> findByFullName(String fullName);
 
     Optional<AuthorizedFaculty> findFirstByFullNameIgnoreCase(String fullName);

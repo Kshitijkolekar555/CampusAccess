@@ -19,6 +19,8 @@ import com.pict.gatesecurity.repository.*;
 import com.pict.gatesecurity.security.JwtUtil;
 import com.pict.gatesecurity.service.AuditLogService;
 import com.pict.gatesecurity.service.FacultyOutpassService;
+import com.pict.gatesecurity.util.QrCodeGenerator;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,6 +49,10 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
     private final JwtUtil jwtUtil;
     private final UserMapper userMapper;
     private final AuditLogService auditLogService;
+    private final QrCodeGenerator qrCodeGenerator;
+    private final StudentQrTokenService studentQrTokenService;
+
+    private static final int QR_SIZE_PX = 240;
 
     @Value("${app.jwt.refresh-token-expiry-ms:604800000}")
     private long refreshTokenExpiryMs;
@@ -205,6 +211,12 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
             }
         }
 
+        OffsetDateTime now = OffsetDateTime.now();
+        String qrToken = studentQrTokenService.generateOpaqueToken();
+        while (facultyOutpassRepository.existsByQrToken(qrToken)) {
+            qrToken = studentQrTokenService.generateOpaqueToken();
+        }
+
         FacultyOutpass outpass = FacultyOutpass.builder()
                 .passNumber(passNumber)
                 .faculty(user)
@@ -214,7 +226,9 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
                 .reason(request.getReason().trim())
                 .explanation(request.getExplanation() != null && !request.getExplanation().isBlank() ? request.getExplanation().trim() : null)
                 .status(FacultyOutpassStatus.OUTPASS_GENERATED)
-                .generatedAt(OffsetDateTime.now())
+                .qrToken(qrToken)
+                .qrIssuedAt(now)
+                .generatedAt(now)
                 .departureTime(null) // Not recorded as departure time per explicit requirements
                 .actualReturnTime(null)
                 .confirmedByGuard(null)
@@ -268,6 +282,59 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
         return facultyOutpassRepository.searchPasses(null, search).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional
+    public FacultyOutpassResponse recordFacultyDeparture(Long outpassId, Long gateId, String guardNotes, String guardUsername) {
+        User guard = userRepository.findByUsername(guardUsername)
+                .orElseThrow(() -> new ResourceNotFoundException("Guard user not found: " + guardUsername));
+
+        UserRole role = guard.getRole();
+        boolean isGuardRole = role == UserRole.GUARD || role == UserRole.SECURITY_GUARD ||
+                role == UserRole.SECURITY_OFFICER || role == UserRole.ADMIN;
+        if (!isGuardRole) {
+            throw new ForbiddenException("Only authenticated security guards can record faculty gate departure");
+        }
+
+        FacultyOutpass pass = facultyOutpassRepository.findById(outpassId)
+                .orElseThrow(() -> new ResourceNotFoundException("Faculty out-pass not found: " + outpassId));
+
+        if (pass.getStatus() == FacultyOutpassStatus.RETURNED_TO_CAMPUS) {
+            throw new BadRequestException("Pass already completed: Faculty re-entry has already been confirmed for Pass #" + pass.getPassNumber());
+        }
+        if (pass.getStatus() != FacultyOutpassStatus.OUTPASS_GENERATED) {
+            throw new BadRequestException("Invalid Pass Status: Out-pass is not eligible for gate departure");
+        }
+        if (pass.getDepartureTime() != null) {
+            throw new BadRequestException("Duplicate Exit Rejected: Departure has already been recorded for Pass #" + pass.getPassNumber());
+        }
+
+        pass.setDepartureTime(OffsetDateTime.now());
+        if (gateId != null) {
+            gateRepository.findById(gateId).ifPresent(pass::setGate);
+        }
+        if (guardNotes != null && !guardNotes.isBlank()) {
+            String existing = pass.getGuardNotes();
+            pass.setGuardNotes(existing != null && !existing.isBlank()
+                    ? existing + " | Exit: " + guardNotes.trim()
+                    : "Exit: " + guardNotes.trim());
+        }
+
+        FacultyOutpass updatedPass = facultyOutpassRepository.save(pass);
+
+        auditLogService.logAction(guard, "FACULTY_OUTPASS_DEPARTURE", "FacultyOutpass", updatedPass.getId(), null, Map.of(
+                "passNumber", updatedPass.getPassNumber(),
+                "facultyEmpNo", updatedPass.getFacultyEmpNo(),
+                "facultyName", updatedPass.getFacultyName(),
+                "gateId", gateId != null ? gateId : "",
+                "guardUsername", guard.getUsername()
+        ));
+
+        log.info("Faculty gate departure recorded: pass={} faculty={} guard={}",
+                updatedPass.getPassNumber(), updatedPass.getFacultyName(), guard.getUsername());
+
+        return mapToResponse(updatedPass);
     }
 
     @Override
@@ -329,6 +396,24 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
                 ? "Out-Pass Generated (Outside Campus / Return Pending)"
                 : "Returned to Campus";
 
+        boolean qrEligible = studentQrTokenService.isFacultyOutpassEligible(pass.getStatus());
+        String qrCodeDataUrl = null;
+        if (qrEligible) {
+            String effectiveToken = studentQrTokenService.resolveToken(
+                    StudentQrTokenService.TYPE_FACULTY_OUTPASS,
+                    pass.getQrToken(),
+                    pass.getId(),
+                    pass.getCreatedAt() != null ? pass.getCreatedAt() : pass.getGeneratedAt()
+            );
+            OffsetDateTime expiresAt = pass.getGeneratedAt() != null ? pass.getGeneratedAt().plusHours(24) : null;
+            String payload = studentQrTokenService.buildSignedPayload(
+                    StudentQrTokenService.TYPE_FACULTY_OUTPASS,
+                    effectiveToken,
+                    expiresAt
+            );
+            qrCodeDataUrl = qrCodeGenerator.generateQrCodeBase64(payload, QR_SIZE_PX, QR_SIZE_PX);
+        }
+
         return FacultyOutpassResponse.builder()
                 .id(pass.getId())
                 .passNumber(pass.getPassNumber())
@@ -348,6 +433,9 @@ public class FacultyOutpassServiceImpl implements FacultyOutpassService {
                 .guardNotes(pass.getGuardNotes())
                 .gateId(pass.getGate() != null ? pass.getGate().getId() : null)
                 .gateName(pass.getGate() != null ? pass.getGate().getName() : null)
+                .qrEligible(qrEligible)
+                .qrCodeDataUrl(qrCodeDataUrl)
+                .qrIssuedAt(qrEligible ? pass.getQrIssuedAt() : null)
                 .build();
     }
 

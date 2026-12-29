@@ -31,4 +31,7 @@ public class FacultyOutpassResponse {
     private String guardNotes;
     private Long gateId;
     private String gateName;
+    private Boolean qrEligible;
+    private String qrCodeDataUrl;
+    private OffsetDateTime qrIssuedAt;
 }

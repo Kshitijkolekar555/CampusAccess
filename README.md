@@ -1,15 +1,15 @@
 # CampusAccess: Smart Campus Operations & Access Management System (SCOAMS)
 
-[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%203.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
-[![Java](https://img.shields.io/badge/JDK-21-orange.svg)](https://www.oracle.com/java/)
-[![React](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Vite-blue.svg)](https://reactjs.org/)
+[![Spring Boot](https://img.shields.io/badge/Backend-Spring%20Boot%203.3-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Java](https://img.shields.io/badge/JDK-17%2B-orange.svg)](https://www.oracle.com/java/)
+[![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite-blue.svg)](https://reactjs.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-38bdf8.svg)](https://tailwindcss.com/)
-[![Database](https://img.shields.io/badge/Database-PostgreSQL%2015-blue.svg)](https://www.postgresql.org/)
+[![Database](https://img.shields.io/badge/Database-MySQL%208.x-blue.svg)](https://www.mysql.com/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **CampusAccess** is an enterprise-grade digital access control, visitor pre-registration, faculty host tracking, student outpass management, security guard shift scheduling, and campus gate orchestration platform designed for educational institutions and corporate campuses.
 
-Built with **Spring Boot 3 (Java 21)** and **React 18 (Vite + TypeScript + Tailwind CSS)**, CampusAccess replaces legacy paper registers with real-time digital check-ins, encrypted QR passes, instant watchlist screening, role-based dashboards, and automated email/SMS audit notifications.
+Built with **Spring Boot 3 (Java 17+)**, **React (Vite + TypeScript + Tailwind CSS)**, and a **Python YuNet/SFace Face Recognition Service**, CampusAccess replaces legacy paper registers with real-time digital check-ins, encrypted QR passes, instant watchlist screening, role-based dashboards, and automated email/SMS audit notifications.
 
 ---
 
@@ -132,7 +132,7 @@ The system features **10 granular User Roles**. Below is the comparative permiss
      [ Spring Data JPA Repositories ]               [ Async Notification Executor ]
                   │                                               │
                   ▼                                               ▼
-         [ PostgreSQL DB ]                              [ JavaMail SMTP Server ]
+         [ MySQL 8.x DB ]                               [ JavaMail SMTP Server ]
 ```
 
 ---
@@ -158,82 +158,99 @@ The notification service handles automated communications across all campus oper
 
 ## Installation & Setup Guide
 
-### Prerequisites
-- **Java JDK**: 21 or higher
-- **Node.js**: v18.x or higher
-- **Package Manager**: npm v9+
-- **Database**: PostgreSQL 15+ (or Docker)
+### Option A: Quick Start with Docker Compose (Recommended)
+
+#### Prerequisites
+- **Docker Desktop** (or Docker Engine + Docker Compose v2)
+
+#### Steps
+1. From the project root, copy the environment template and set your secrets:
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` and set:
+   - `JWT_SECRET` (at least 32 characters — e.g. `python3 -c "import secrets; print(secrets.token_hex(32))"`)
+   - `DB_PASSWORD` (e.g. a local MySQL root password)
+   - `SPRING_PROFILES_ACTIVE=local` (keep `local` for initial startup; see the Flyway `V14` note below)
+2. Build and start all services (`mysql`, `backend`, `frontend`, `faceservice`):
+   ```bash
+   docker compose up --build -d
+   ```
+3. Wait ~30 seconds for MySQL initialization, schema setup, and 2026–27 Excel roster loading, then open:
+   - **Web Application (Nginx):** `http://localhost:5173`
+   - **Backend REST API / Health:** `http://localhost:8080/api/v1/health`
+   - **Swagger UI:** `http://localhost:8080/swagger-ui.html`
+   - **Face Recognition Service:** `http://localhost:8001`
+   - **MySQL Host Port:** `localhost:3307` (mapped to container port `3306`, database `acampusaccessdb`)
 
 ---
 
-### Step 1: Database Setup (PostgreSQL)
+### Option B: Local Development (Without Containerized Backend/Frontend)
 
-Create a PostgreSQL database named `campusaccess_db`:
+#### Prerequisites
+- **Java JDK:** 17 or higher
+- **Maven:** 3.9+
+- **Node.js:** v18+ or v20+ (`npm`)
+- **Database:** MySQL 8.0+ / 8.4+ (or use the `h2` Spring profile for zero-setup in-memory testing)
 
-```sql
-CREATE DATABASE campusaccess_db;
-CREATE USER campus_user WITH ENCRYPTED PASSWORD 'campus_pass123';
-GRANT ALL PRIVILEGES ON DATABASE campusaccess_db TO campus_user;
-```
+#### 1. Backend (Spring Boot)
+- **Fastest local run (in-memory H2 database):**
+  ```bash
+  cd backend
+  mvn spring-boot:run -Dspring-boot.run.profiles=h2 -Dspring-boot.run.arguments="--server.port=8080"
+  ```
+- **With local MySQL (`localhost:3306`, database `acampusaccessdb`):**
+  ```bash
+  cd backend
+  SPRING_PROFILES_ACTIVE=local JWT_SECRET=your_256_bit_secret mvn spring-boot:run
+  ```
+- **Run backend unit & integration tests:**
+  ```bash
+  cd backend
+  mvn test
+  ```
 
-*Alternatively, run PostgreSQL via Docker:*
-
+#### 2. Frontend (React + Vite)
 ```bash
-docker run --name campusaccess-postgres -e POSTGRES_DB=campusaccess_db -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 -d postgres:15
+cd frontend
+npm install
+npm run dev
 ```
+- The Vite dev server starts at `http://localhost:3002` and proxies `/api`, `/uploads`, and `/visitor-photos` to `http://localhost:8080`.
+- Production build check: `npm run build`
 
 ---
 
-### Step 2: Backend Setup (Spring Boot)
+### Student Dataset Integration (2026–27 FE–PhD Roster)
 
-1. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-2. Verify `src/main/resources/application.properties` database settings:
-   ```properties
-   spring.datasource.url=jdbc:postgresql://localhost:5432/campusaccess_db
-   spring.datasource.username=postgres
-   spring.datasource.password=postgres
-   spring.jpa.hibernate.ddl-auto=update
-   ```
-3. Build and run the Spring Boot application:
-   ```bash
-   ./mvnw clean spring-boot:run
-   ```
-   *The backend server starts on `http://localhost:8080`.*
+- The institutional student roster **`All On-roll  FE to Phd Students list 2026-27.xlsx`** is included both at the repository root and packaged inside `backend/src/main/resources/data/` so it works both locally and inside Docker containers.
+- At startup, `StudentExcelDataLoader` parses the Excel workbook, excludes admission-cancelled records, syncs **4,197 active student entries** into `authorized_students`, and retires any stale legacy `STUDENT` accounts not present in the 2026–27 roster.
+- New students activate their portal account at **`/student/login` → Create an account** using their **Enrollment No / PRN** (e.g., `F260164`) and matching **Full Name** (`TARUN KUMAR`), and then sign in with Enrollment No/PRN or Email.
 
 ---
 
-### Step 3: Frontend Setup (React Vite)
+### Known Database Migration Issue (`V14__eod_auto_closure.sql` on Fresh `dev` / `prod` Databases)
 
-1. Open a new terminal and navigate to the frontend directory:
-   ```bash
-   cd frontend
-   ```
-2. Install frontend dependencies:
-   ```bash
-   npm install
-   ```
-3. Start the local Vite development server:
-   ```bash
-   npm run dev
-   ```
-   *The frontend web application runs at `http://localhost:5173`.*
+> **Important Note for Evaluators & Deployment:**  
+> Pre-existing migration `backend/src/main/resources/db/migration/V14__eod_auto_closure.sql` executes `ALTER TABLE visitors MODIFY COLUMN status ...`, but `V1__init_schema.sql` does not originally define the `visitors.status` column (in local setups it was created by Hibernate `ddl-auto: update`).  
+> - **Symptom:** Starting the backend against a **completely empty** database with Flyway enabled (`SPRING_PROFILES_ACTIVE=dev` or `prod`) fails during Flyway migration at `V14` with `Unknown column 'status' in 'visitors'`.  
+> - **Recommended Startup:** Use `SPRING_PROFILES_ACTIVE=local` (the default in `docker-compose.yml`, which uses Hibernate `ddl-auto=update` with `flyway.enabled=false`) for fresh environments.  
+> - **Upgrading Existing Databases (`V15` & `V16`):** Once the base schema exists, `V15__faculty_and_schema_sync.sql` and `V16__replace_student_roster_2026_27.sql` execute cleanly. Note that `V16` intentionally clears legacy `authorized_students`, revokes student refresh tokens, and deactivates pre-2026 `STUDENT` accounts (renaming them `legacy_student_*`) before `StudentExcelDataLoader` repopulates the 2026–27 roster; `ADMIN`, `GUARD`, `FACULTY`, and `HOSTEL_WARDEN` accounts are preserved.
 
 ---
 
 ## Pre-configured Default Credentials
 
-The system automatically seeds demo accounts upon database startup:
+When running with non-`prod` profiles, `DataInitializer` seeds the following operational accounts:
 
-| Role | Username | Password | Purpose |
-| :--- | :--- | :--- | :--- |
-| **System Admin** | `admin` | `admin123` | Full system control & user management |
-| **Security Guard** | `guard1` | `guard123` | Gate terminal check-ins & QR pass verification |
-| **Staff / Faculty** | `staff1` | `staff123` | Faculty portal & staff break logging |
-| **Hostel Warden** | `warden1` | `warden123` | Hostel outpass approvals |
-| **Student** | `student1` | `student123` | Outpass applications & student portal |
+| Role | Portal Route | Username | Password | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| **System Admin** | `/admin/login` | `admin` | `ChangeMe@123` | Admin Control Center, guard oversight & reports |
+| **Security Guard** | `/login` | `Guard001` | `Guard123!` | Gate terminal check-ins & QR verification |
+| **Security Guard** | `/login` | `guard1@123` | `Guard123_` | Alternate guard account |
+| **Hostel Warden** | `/login` (API) | `warden1` | `Warden123!` | Hostel outpass approvals |
+| **Faculty** | `/faculty/login` | Register with Emp ID (e.g. `376`) | User-chosen | Faculty outpass portal (`authorized_faculty`) |
+| **Student (2026–27)** | `/student/login` | Register with Enrollment No (e.g. `F260164`) | User-chosen | Student gate passes & hostel outpasses |
 
 ---
 

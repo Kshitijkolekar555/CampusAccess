@@ -12,6 +12,7 @@ import com.pict.gatesecurity.repository.*;
 import com.pict.gatesecurity.service.AuditLogService;
 import com.pict.gatesecurity.service.HostelOutpassService;
 import com.pict.gatesecurity.service.NotificationService;
+import com.pict.gatesecurity.util.StudentQrTokenService;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,7 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
     private final AuditLogService auditLogService;
     private final NotificationService notificationService;
     private final HostelOutpassMapper hostelOutpassMapper;
+    private final StudentQrTokenService studentQrTokenService;
 
     @Override
     @Transactional
@@ -127,6 +129,7 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
             outpass.setWarden(warden);
             outpass.setWardenRemarks(request.getRemarks());
             outpass.setWardenActedAt(OffsetDateTime.now());
+            assignQrTokenIfMissing(outpass);
         } else {
             if (request.getRejectionReason() == null || request.getRejectionReason().isBlank()) {
                 throw new BadRequestException("Rejection reason is required when rejecting an outpass");
@@ -135,6 +138,8 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
             outpass.setWarden(warden);
             outpass.setRejectionReason(request.getRejectionReason());
             outpass.setWardenActedAt(OffsetDateTime.now());
+            outpass.setQrToken(null);
+            outpass.setQrIssuedAt(null);
         }
 
         HostelOutpass saved = hostelOutpassRepository.save(outpass);
@@ -179,6 +184,7 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
         outpass.setStatus(OutpassStatus.EXITED);
         outpass.setGate(gate);
         outpass.setGateExitAt(OffsetDateTime.now());
+        assignQrTokenIfMissing(outpass);
 
         HostelOutpass saved = hostelOutpassRepository.save(outpass);
 
@@ -285,5 +291,17 @@ public class HostelOutpassServiceImpl implements HostelOutpassService {
         };
 
         return hostelOutpassRepository.findAll(spec, pageable).map(hostelOutpassMapper::toResponse);
+    }
+
+    private void assignQrTokenIfMissing(HostelOutpass outpass) {
+        if (outpass.getQrToken() != null && !outpass.getQrToken().isBlank()) {
+            return;
+        }
+        String token = studentQrTokenService.generateOpaqueToken();
+        while (hostelOutpassRepository.existsByQrToken(token)) {
+            token = studentQrTokenService.generateOpaqueToken();
+        }
+        outpass.setQrToken(token);
+        outpass.setQrIssuedAt(OffsetDateTime.now());
     }
 }
